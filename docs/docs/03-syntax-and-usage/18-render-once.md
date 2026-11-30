@@ -1,15 +1,15 @@
 # Render once
 
-If you need to render something to the page once per page, you can create a `*OnceHandler` with `templ.NewOnceHandler()` and use its `Once()` method.
+If you need to render something to the page once per page, you can create a `*OnceHandle` with `templ.NewOnceHandle()` and use its `Once()` method.
 
-The `*OnceHandler.Once()` method ensures that the content is only rendered once per distinct context passed to the component's `Render` method, even if the component is rendered multiple times.
+The `*OnceHandle.Once()` method ensures that the content is only rendered once per distinct context passed to the component's `Render` method, even if the component is rendered multiple times.
 
 ## Example
 
 The `hello` JavaScript function is only rendered once, even though the `hello` component is rendered twice.
 
 :::warning
-Dont write `@templ.NewOnceHandle().Once()` - this creates a new `*OnceHandler` each time the `Once` method is called, and will result in the content being rendered multiple times.
+Dont write `@templ.NewOnceHandle().Once()` - this creates a new `*OnceHandle` each time the `Once` method is called, and will result in the content being rendered multiple times.
 :::
 
 ```templ title="component.templ"
@@ -60,7 +60,7 @@ To pass complex data structures, consider using a `data-` attribute to pass a JS
 
 ## Usage across packages
 
-Export a component that contains the `*OnceHandler` and the content to be rendered once.
+Export a component that contains the `*OnceHandle` and the content to be rendered once.
 
 For example, create a `deps` package that contains a `JQuery` component that renders a `<script>` tag that references the jQuery library.
 
