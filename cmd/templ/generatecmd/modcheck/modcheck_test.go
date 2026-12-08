@@ -5,32 +5,24 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"golang.org/x/mod/modfile"
 )
 
 func TestWalkUp(t *testing.T) {
 	t.Run("finds go.mod in a parent directory", func(t *testing.T) {
 		dir := t.TempDir()
-		if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/test\n"), 0600); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/test\n"), 0600))
 		subdir := filepath.Join(dir, "child")
-		if err := os.Mkdir(subdir, 0700); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, os.Mkdir(subdir, 0700))
 		got, err := WalkUp(subdir)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got != dir {
-			t.Fatalf("expected module directory %q, got %q", dir, got)
-		}
+		require.NoError(t, err)
+		require.Equal(t, dir, got)
 	})
 	t.Run("returns an error when go.mod is missing", func(t *testing.T) {
 		_, err := WalkUp(t.TempDir())
-		if err == nil || err.Error() != "could not find go.mod file" {
-			t.Fatalf("expected could not find go.mod file error, got %v", err)
-		}
+		require.EqualError(t, err, "could not find go.mod file")
 	})
 }
 
@@ -50,13 +42,8 @@ func TestCheckMissingModuleDirective(t *testing.T) {
 			t.Parallel()
 
 			dir := t.TempDir()
-			if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(tt.contents), 0600); err != nil {
-				t.Fatal(err)
-			}
-			err := Check(dir)
-			if err == nil || err.Error() != "go.mod file is missing a module directive" {
-				t.Fatalf("expected missing module directive error, got %v", err)
-			}
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte(tt.contents), 0600))
+			require.EqualError(t, Check(dir), "go.mod file is missing a module directive")
 		})
 	}
 }
@@ -91,12 +78,8 @@ func TestPatchGoVersion(t *testing.T) {
 		t.Run(test.input, func(t *testing.T) {
 			input := "module github.com/a-h/templ\n\n" + string(test.input) + "\n" + "toolchain go1.27.9\n"
 			mf, err := modfile.Parse("go.mod", []byte(input), nil)
-			if err != nil {
-				t.Fatalf("failed to parse go.mod: %v", err)
-			}
-			if test.expected != mf.Go.Version {
-				t.Errorf("expected %q, got %q", test.expected, mf.Go.Version)
-			}
+			require.NoError(t, err, "failed to parse go.mod")
+			assert.Equal(t, test.expected, mf.Go.Version)
 		})
 	}
 }

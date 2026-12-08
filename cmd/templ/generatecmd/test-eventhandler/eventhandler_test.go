@@ -16,6 +16,7 @@ import (
 
 	"github.com/fsnotify/fsnotify"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/require"
 
 	"github.com/a-h/templ/cmd/templ/generatecmd"
 	"github.com/a-h/templ/generator"
@@ -31,9 +32,7 @@ templ hello() {
 }
 `)
 	file, err := os.CreateTemp("", "*.templ")
-	if err != nil {
-		t.Fatalf("failed to create temp file: %v", err)
-	}
+	require.NoError(t, err, "failed to create temporary file")
 	templFileName := file.Name()
 	goFileName := strings.TrimSuffix(templFileName, ".templ") + "_templ.go"
 	defer func() {
@@ -46,70 +45,44 @@ templ hello() {
 		}
 	}()
 
-	if _, err = file.Write(templContent); err != nil {
-		t.Fatalf("failed to write templ content: %v", err)
-	}
-	if err = file.Sync(); err != nil {
-		t.Fatalf("failed to sync file: %v", err)
-	}
+	_, err = file.Write(templContent)
+	require.NoError(t, err, "failed to write templ content")
+	require.NoError(t, file.Sync())
 
 	dir := filepath.Dir(templFileName)
 	fseh := generatecmd.NewFSEventHandler(log, dir, false, []generator.GenerateOpt{}, false, false, generatecmd.FileWriter, false)
 
 	t.Run("first generation writes the Go file", func(t *testing.T) {
 		result, err := fseh.HandleEvent(context.Background(), fsnotify.Event{Name: templFileName, Op: fsnotify.Create})
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if !result.GoFileWritten {
-			t.Fatal("expected GoFileWritten to be true on first generation")
-		}
-		if _, err := os.Stat(goFileName); err != nil {
-			t.Fatalf("expected generated Go file to exist: %v", err)
-		}
+		require.NoError(t, err)
+		require.True(t, result.GoFileWritten)
+		_, err = os.Stat(goFileName)
+		require.NoError(t, err, "expected generated Go file to exist")
 	})
 
 	t.Run("second generation with unchanged content does not write", func(t *testing.T) {
 		now := time.Now().Add(time.Second)
-		if err := os.Chtimes(templFileName, now, now); err != nil {
-			t.Fatalf("failed to update file times: %v", err)
-		}
+		require.NoError(t, os.Chtimes(templFileName, now, now))
 		result, err := fseh.HandleEvent(context.Background(), fsnotify.Event{Name: templFileName, Op: fsnotify.Write})
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if result.GoFileWritten {
-			t.Fatal("expected GoFileWritten to be false when content is unchanged")
-		}
+		require.NoError(t, err)
+		require.False(t, result.GoFileWritten)
 	})
 
 	t.Run("fresh handler skips write when Go file on disk is up to date", func(t *testing.T) {
 		goFileInfoBefore, err := os.Stat(goFileName)
-		if err != nil {
-			t.Fatalf("failed to stat generated Go file: %v", err)
-		}
+		require.NoError(t, err)
 
 		now := time.Now().Add(2 * time.Second)
-		if err := os.Chtimes(templFileName, now, now); err != nil {
-			t.Fatalf("failed to update file times: %v", err)
-		}
+		require.NoError(t, os.Chtimes(templFileName, now, now))
 
 		freshHandler := generatecmd.NewFSEventHandler(log, dir, false, []generator.GenerateOpt{}, false, false, generatecmd.FileWriter, false)
 		result, err := freshHandler.HandleEvent(context.Background(), fsnotify.Event{Name: templFileName, Op: fsnotify.Create})
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if result.GoFileWritten {
-			t.Fatal("expected GoFileWritten to be false when Go file on disk is already up to date")
-		}
+		require.NoError(t, err)
+		require.False(t, result.GoFileWritten)
 
 		goFileInfoAfter, err := os.Stat(goFileName)
-		if err != nil {
-			t.Fatalf("failed to stat generated Go file: %v", err)
-		}
-		if goFileInfoAfter.ModTime() != goFileInfoBefore.ModTime() {
-			t.Fatal("expected Go file not to be rewritten")
-		}
+		require.NoError(t, err)
+		require.True(t, goFileInfoBefore.ModTime().Equal(goFileInfoAfter.ModTime()))
 	})
 
 	t.Run("fresh handler writes when templ content has changed", func(t *testing.T) {
@@ -119,18 +92,12 @@ templ hello() {
 	<div>Hello, World</div>
 }
 `)
-		if err := os.WriteFile(templFileName, changedContent, 0o644); err != nil {
-			t.Fatalf("failed to write changed templ content: %v", err)
-		}
+		require.NoError(t, os.WriteFile(templFileName, changedContent, 0o644))
 
 		freshHandler := generatecmd.NewFSEventHandler(log, dir, false, []generator.GenerateOpt{}, false, false, generatecmd.FileWriter, false)
 		result, err := freshHandler.HandleEvent(context.Background(), fsnotify.Event{Name: templFileName, Op: fsnotify.Create})
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if !result.GoFileWritten {
-			t.Fatal("expected GoFileWritten to be true when templ content has changed")
-		}
+		require.NoError(t, err)
+		require.True(t, result.GoFileWritten)
 	})
 }
 
@@ -180,19 +147,13 @@ func TestErrorLocationMapping(t *testing.T) {
 			// The raw files cannot end in .templ because they will cause the generator to fail. Instead,
 			// we create a tmp file that ends in .templ only for the duration of the test.
 			rawFile, err := os.Open(test.rawFileName)
-			if err != nil {
-				t.Fatalf("Failed to open file %s: %v", test.rawFileName, err)
-			}
+			require.NoErrorf(t, err, "failed to open file %s", test.rawFileName)
 			defer func() {
-				if err = rawFile.Close(); err != nil {
-					t.Fatalf("Failed to close raw file %s: %v", test.rawFileName, err)
-				}
+				require.NoErrorf(t, rawFile.Close(), "failed to close raw file %s", test.rawFileName)
 			}()
 
 			file, err := os.CreateTemp("", fmt.Sprintf("*%s.templ", test.rawFileName))
-			if err != nil {
-				t.Fatalf("Failed to create a tmp file at %s: %v", file.Name(), err)
-			}
+			require.NoErrorf(t, err, "failed to create a temporary file for %s", test.rawFileName)
 			tempFileName := file.Name()
 			defer func() {
 				_ = file.Close()
@@ -201,29 +162,19 @@ func TestErrorLocationMapping(t *testing.T) {
 				}
 			}()
 
-			if _, err = io.Copy(file, rawFile); err != nil {
-				t.Fatalf("Failed to copy contents from raw file %s to tmp %s: %v", test.rawFileName, tempFileName, err)
-			}
+			_, err = io.Copy(file, rawFile)
+			require.NoErrorf(t, err, "failed to copy %s to %s", test.rawFileName, tempFileName)
 
 			// Ensure file is synced to disk and file pointer is at the beginning
-			if err = file.Sync(); err != nil {
-				t.Fatalf("Failed to sync file: %v", err)
-			}
+			require.NoError(t, file.Sync())
 
 			event := fsnotify.Event{Name: tempFileName, Op: fsnotify.Write}
 			_, err = fseh.HandleEvent(context.Background(), event)
-			if err == nil {
-				t.Fatal("Expected an error but none was thrown")
-			}
+			require.Error(t, err)
 
 			list, ok := extractErrorList(err)
-			if !ok {
-				t.Fatal("Failed to extract ErrorList from error")
-			}
-
-			if len(list) != len(test.errorPositions) {
-				t.Fatalf("Expected %d errors but got %d", len(test.errorPositions), len(list))
-			}
+			require.True(t, ok, "failed to extract ErrorList from error")
+			require.Len(t, list, len(test.errorPositions))
 
 			for i, err := range list {
 				expected := test.errorPositions[i]

@@ -7,6 +7,7 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestMain(t *testing.T) {
@@ -74,9 +75,7 @@ func TestMain(t *testing.T) {
 			stderr := bytes.NewBuffer(nil)
 			actualCode := run(stdin, stdout, stderr, test.args)
 
-			if actualCode != test.expectedCode {
-				t.Errorf("expected code %v, got %v", test.expectedCode, actualCode)
-			}
+			assert.Equal(t, test.expectedCode, actualCode)
 			if diff := cmp.Diff(test.expectedStdout, stdout.String()); diff != "" {
 				t.Error(diff)
 				t.Error("expected stdout:")
