@@ -458,10 +458,6 @@ func TestReferences(t *testing.T) {
 			var ok bool
 			var msg string
 			for range 3 {
-				if err != nil {
-					t.Error(err)
-					return
-				}
 				actual, err := server.References(ctx, &protocol.ReferenceParams{
 					TextDocumentPositionParams: protocol.TextDocumentPositionParams{
 						TextDocument: protocol.TextDocumentIdentifier{
