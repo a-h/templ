@@ -158,9 +158,12 @@ func (c *conn) replier(req Message) Replier {
 			return nil
 		}
 
-		response, err := NewResponse(call.id, result, err)
-		if err != nil {
-			return err
+		response, marshalErr := NewResponse(call.id, result, err)
+		if marshalErr != nil {
+			response = &Response{
+				id:  call.id,
+				err: Errorf(InternalError, "marshaling response result: %v", marshalErr),
+			}
 		}
 
 		_, err = c.write(ctx, response)
