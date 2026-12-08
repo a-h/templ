@@ -77,14 +77,14 @@ const y = "456"
 		}
 		expr, isGoExpression := tf.Nodes[0].(*TemplateFileGoExpression)
 		if !isGoExpression {
-			t.Errorf("0: expected expression, got %t", tf.Nodes[2])
+			t.Fatalf("expected node 0 to be *TemplateFileGoExpression, got %T", tf.Nodes[0])
 		}
 		if expr.Expression.Value != `const x = "123"` {
 			t.Errorf("0: unexpected expression: %q", expr.Expression.Value)
 		}
 		expr, isGoExpression = tf.Nodes[2].(*TemplateFileGoExpression)
 		if !isGoExpression {
-			t.Errorf("2: expected expression, got %t", tf.Nodes[2])
+			t.Fatalf("expected node 2 to be *TemplateFileGoExpression, got %T", tf.Nodes[2])
 		}
 		if expr.Expression.Value != `const y = "456"` {
 			t.Errorf("2: unexpected expression: %q", expr.Expression.Value)
@@ -113,14 +113,14 @@ const y = ` + "`456`"
 		}
 		expr, isGoExpression := tf.Nodes[0].(*TemplateFileGoExpression)
 		if !isGoExpression {
-			t.Errorf("0: expected expression, got %t", tf.Nodes[2])
+			t.Fatalf("expected node 0 to be *TemplateFileGoExpression, got %T", tf.Nodes[0])
 		}
 		if expr.Expression.Value != `const x = "123"` {
 			t.Errorf("0: unexpected expression: %q", expr.Expression.Value)
 		}
 		expr, isGoExpression = tf.Nodes[2].(*TemplateFileGoExpression)
 		if !isGoExpression {
-			t.Errorf("2: expected expression, got %t", tf.Nodes[2])
+			t.Fatalf("expected node 2 to be *TemplateFileGoExpression, got %T", tf.Nodes[2])
 		}
 		if expr.Expression.Value != "const y = `456`" {
 			t.Errorf("2: unexpected expression: %q", expr.Expression.Value)
@@ -149,14 +149,13 @@ templ template(
 		}
 		expr, isGoExpression := tf.Nodes[0].(*TemplateFileGoExpression)
 		if !isGoExpression {
-			t.Errorf("0: expected expression, got %t", tf.Nodes[2])
+			t.Fatalf("expected node 0 to be *TemplateFileGoExpression, got %T", tf.Nodes[0])
 		}
 		if expr.Expression.Value != `var a = "a"` {
 			t.Errorf("0: unexpected expression: %q", expr.Expression.Value)
 		}
-		_, isGoExpression = tf.Nodes[1].(*HTMLTemplate)
-		if !isGoExpression {
-			t.Errorf("2: expected expression, got %t", tf.Nodes[2])
+		if _, isHTMLTemplate := tf.Nodes[1].(*HTMLTemplate); !isHTMLTemplate {
+			t.Errorf("expected node 1 to be *HTMLTemplate, got %T", tf.Nodes[1])
 		}
 	})
 	t.Run("as you type a templ file, it parses as much as it can, even if there's an error, so that the LSP functions", func(t *testing.T) {
