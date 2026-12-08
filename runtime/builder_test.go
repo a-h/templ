@@ -1,11 +1,13 @@
 package runtime
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
 
 func TestGetBuilder(t *testing.T) {
 	sb := GetBuilder()
 	sb.WriteString("test")
-	if sb.String() != "test" {
-		t.Errorf("expected \"test\", got %q", sb.String())
-	}
+	assert.Equal(t, "test", sb.String())
 }

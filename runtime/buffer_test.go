@@ -4,6 +4,8 @@ import (
 	"errors"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 var wasClosed bool
@@ -21,39 +23,27 @@ func TestBuffer(t *testing.T) {
 	underlying := httptest.NewRecorder()
 	w, _ := GetBuffer(&closable{underlying})
 	t.Run("can write to a buffer", func(t *testing.T) {
-		if _, err := w.Write([]byte("A")); err != nil {
-			t.Errorf("unexpected error: %v", err)
-		}
+		_, err := w.Write([]byte("A"))
+		assert.NoError(t, err)
 	})
 	t.Run("can write a string to a buffer", func(t *testing.T) {
-		if _, err := w.WriteString("A"); err != nil {
-			t.Errorf("unexpected error: %v", err)
-		}
+		_, err := w.WriteString("A")
+		assert.NoError(t, err)
 	})
 	t.Run("can flush a buffer", func(t *testing.T) {
-		if err := w.Flush(); err != nil {
-			t.Errorf("unexpected error: %v", err)
-		}
+		assert.NoError(t, w.Flush())
 	})
 	t.Run("can close a buffer", func(t *testing.T) {
-		if err := w.Close(); err != nil {
-			t.Errorf("unexpected error: %v", err)
-		}
-		if !wasClosed {
-			t.Error("expected the underlying writer to be closed")
-		}
+		assert.NoError(t, w.Close())
+		assert.True(t, wasClosed)
 	})
 	t.Run("can get the size of a buffer", func(t *testing.T) {
-		if w.Size() != DefaultBufferSize {
-			t.Errorf("expected %d, got %d", DefaultBufferSize, w.Size())
-		}
+		assert.Equal(t, DefaultBufferSize, w.Size())
 	})
 	t.Run("can reset a buffer", func(t *testing.T) {
 		w.Reset(underlying)
 	})
-	if underlying.Body.String() != "AA" {
-		t.Errorf("expected %q, got %q", "AA", underlying.Body.String())
-	}
+	assert.Equal(t, "AA", underlying.Body.String())
 }
 
 type failStream struct {
@@ -72,8 +62,6 @@ func (f *failStream) Close() error {
 func TestBufferErrors(t *testing.T) {
 	w, _ := GetBuffer(&failStream{})
 	t.Run("close errors are returned", func(t *testing.T) {
-		if err := w.Close(); err != errTest {
-			t.Errorf("expected %v, got %v", errTest, err)
-		}
+		assert.Same(t, errTest, w.Close())
 	})
 }

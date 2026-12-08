@@ -10,6 +10,8 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestRenderAttributes(t *testing.T) {
@@ -279,14 +281,10 @@ func TestRenderAttributes(t *testing.T) {
 			t.Parallel()
 			var buf bytes.Buffer
 			err := RenderAttributes(context.Background(), &buf, io.Discard, "div", tt.attributes)
-			if err != nil {
-				t.Fatalf("RenderAttributes failed: %v", err)
-			}
+			require.NoError(t, err)
 
 			actual := buf.String()
-			if actual != tt.expected {
-				t.Errorf("expected %q, got %q", tt.expected, actual)
-			}
+			assert.Equal(t, tt.expected, actual)
 		})
 	}
 }
@@ -314,24 +312,16 @@ func TestRenderAttributesSrcdoc(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var buf bytes.Buffer
-			if err := RenderAttributes(context.Background(), &buf, io.Discard, "iframe", templ.Attributes{"srcdoc": tt.value}); err != nil {
-				t.Fatalf("RenderAttributes failed: %v", err)
-			}
-			if actual := buf.String(); actual != tt.expected {
-				t.Errorf("expected %q, got %q", tt.expected, actual)
-			}
+			require.NoError(t, RenderAttributes(context.Background(), &buf, io.Discard, "iframe", templ.Attributes{"srcdoc": tt.value}))
+			assert.Equal(t, tt.expected, buf.String())
 		})
 	}
 	t.Run("srcdoc components render content that the parent document already rendered once", func(t *testing.T) {
 		once := templ.NewOnceHandle(templ.WithComponent(templ.Raw("<script>once</script>"))).Once()
 		ctx := templ.InitializeContext(context.Background())
-		if err := once.Render(ctx, io.Discard); err != nil {
-			t.Fatalf("failed to render in the parent document: %v", err)
-		}
+		require.NoError(t, once.Render(ctx, io.Discard), "rendering in the parent document")
 		var buf bytes.Buffer
-		if err := RenderAttributes(ctx, &buf, io.Discard, "iframe", templ.Attributes{"srcdoc": once}); err != nil {
-			t.Fatalf("RenderAttributes failed: %v", err)
-		}
+		require.NoError(t, RenderAttributes(ctx, &buf, io.Discard, "iframe", templ.Attributes{"srcdoc": once}))
 		if diff := cmp.Diff(` srcdoc="&lt;script&gt;once&lt;/script&gt;"`, buf.String()); diff != "" {
 			t.Error(diff)
 		}
@@ -342,21 +332,15 @@ func TestRenderAttributesSrcdoc(t *testing.T) {
 			return err
 		})
 		var buf bytes.Buffer
-		if err := RenderAttributes(templ.WithNonce(context.Background(), "abc"), &buf, io.Discard, "iframe", templ.Attributes{"srcdoc": nonce}); err != nil {
-			t.Fatalf("RenderAttributes failed: %v", err)
-		}
+		require.NoError(t, RenderAttributes(templ.WithNonce(context.Background(), "abc"), &buf, io.Discard, "iframe", templ.Attributes{"srcdoc": nonce}))
 		if diff := cmp.Diff(` srcdoc="abc"`, buf.String()); diff != "" {
 			t.Error(diff)
 		}
 	})
 	t.Run("components are not rendered in attributes other than srcdoc", func(t *testing.T) {
 		var buf bytes.Buffer
-		if err := RenderAttributes(context.Background(), &buf, io.Discard, "div", templ.Attributes{"title": templ.Raw("<p>x</p>")}); err != nil {
-			t.Fatalf("RenderAttributes failed: %v", err)
-		}
-		if actual := buf.String(); actual != "" {
-			t.Errorf("expected no attributes, got %q", actual)
-		}
+		require.NoError(t, RenderAttributes(context.Background(), &buf, io.Discard, "div", templ.Attributes{"title": templ.Raw("<p>x</p>")}))
+		assert.Empty(t, buf.String())
 	})
 }
 
@@ -399,12 +383,8 @@ func TestRenderAttributesOnElements(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var buf bytes.Buffer
-			if err := RenderAttributes(context.Background(), &buf, io.Discard, tt.elementName, attributes); err != nil {
-				t.Fatalf("RenderAttributes failed: %v", err)
-			}
-			if actual := buf.String(); actual != tt.expected {
-				t.Errorf("expected %q, got %q", tt.expected, actual)
-			}
+			require.NoError(t, RenderAttributes(context.Background(), &buf, io.Discard, tt.elementName, attributes))
+			assert.Equal(t, tt.expected, buf.String())
 		})
 	}
 }
@@ -433,31 +413,19 @@ func TestAttributeExpressionResolveDynamic(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := NewAttributeExpression(tt.value).ResolveDynamic(context.Background(), io.Discard, tt.elementName, tt.attrName)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if got != tt.expected {
-				t.Errorf("got %q, expected %q", got, tt.expected)
-			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.expected, got)
 		})
 	}
 	t.Run("ComponentScript event handlers are rendered", func(t *testing.T) {
 		got, err := NewAttributeExpression(templ.JSFuncCall("alert", "hello")).ResolveDynamic(context.Background(), io.Discard, "button", "onclick")
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if expected := "alert(&#34;hello&#34;)"; got != expected {
-			t.Errorf("got %q, expected %q", got, expected)
-		}
+		require.NoError(t, err)
+		assert.Equal(t, "alert(&#34;hello&#34;)", got)
 	})
 	t.Run("SafeURL values bypass URL sanitization", func(t *testing.T) {
 		got, err := NewAttributeExpression(templ.SafeURL("javascript:alert(1)")).ResolveDynamic(context.Background(), io.Discard, "a", "href")
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if expected := "javascript:alert(1)"; got != expected {
-			t.Errorf("got %q, expected %q", got, expected)
-		}
+		require.NoError(t, err)
+		assert.Equal(t, "javascript:alert(1)", got)
 	})
 }
 
@@ -477,25 +445,18 @@ func TestSrcdocExpressionResolve(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := NewSrcdocExpression(tt.value).Resolve(context.Background())
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if got != tt.expected {
-				t.Errorf("got %q, expected %q", got, tt.expected)
-			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.expected, got)
 		})
 	}
 	t.Run("unsupported types return an error, rather than being formatted", func(t *testing.T) {
-		if _, err := NewSrcdocExpression(new("<b>")).Resolve(context.Background()); err == nil {
-			t.Error("expected an error for a string pointer, got nil")
-		}
+		_, err := NewSrcdocExpression(new("<b>")).Resolve(context.Background())
+		assert.Error(t, err)
 	})
 	t.Run("component errors are returned", func(t *testing.T) {
 		expectedErr := errors.New("expected")
 		_, err := NewSrcdocExpression(templ.Raw("x", expectedErr)).Resolve(context.Background())
-		if !errors.Is(err, expectedErr) {
-			t.Errorf("expected error %v, got %v", expectedErr, err)
-		}
+		assert.ErrorIs(t, err, expectedErr)
 	})
 }
 
@@ -515,9 +476,7 @@ func TestSanitizeAttributeName(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := SanitizeAttributeName(tt.input); got != tt.expected {
-				t.Errorf("got %q, expected %q", got, tt.expected)
-			}
+			assert.Equal(t, tt.expected, SanitizeAttributeName(tt.input))
 		})
 	}
 }
@@ -595,20 +554,14 @@ func TestAttributeExpressionResolveURL(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := tt.run()
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if got != tt.expected {
-				t.Errorf("got %q, expected %q", got, tt.expected)
-			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.expected, got)
 		})
 	}
 	t.Run("errors are returned", func(t *testing.T) {
 		expectedErr := errors.New("expected")
 		_, err := NewAttributeExpression("https://example.com", expectedErr).ResolveURL(context.Background())
-		if !errors.Is(err, expectedErr) {
-			t.Errorf("expected error %v, got %v", expectedErr, err)
-		}
+		assert.ErrorIs(t, err, expectedErr)
 	})
 }
 
@@ -630,22 +583,14 @@ func TestAttributeExpressionResolveAnimationValue(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := NewAttributeExpression(tt.input).ResolveAnimationValue(context.Background())
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if got != tt.expected {
-				t.Errorf("got %q, expected %q", got, tt.expected)
-			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.expected, got)
 		})
 	}
 	t.Run("SafeURL values bypass sanitization", func(t *testing.T) {
 		got, err := NewAttributeExpression(templ.SafeURL("javascript:alert(1)")).ResolveAnimationValue(context.Background())
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if got != "javascript:alert(1)" {
-			t.Errorf("got %q, expected %q", got, "javascript:alert(1)")
-		}
+		require.NoError(t, err)
+		assert.Equal(t, "javascript:alert(1)", got)
 	})
 }
 
@@ -685,12 +630,8 @@ func TestFormatAttributeValue(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			actual, ok := formatAttributeValue(tt.value)
-			if !ok {
-				t.Fatalf("expected %T to be supported", tt.value)
-			}
-			if actual != tt.expected {
-				t.Errorf("expected %q, got %q", tt.expected, actual)
-			}
+			require.Truef(t, ok, "expected %T to be supported", tt.value)
+			assert.Equal(t, tt.expected, actual)
 		})
 	}
 	unsupported := []struct {
@@ -704,9 +645,8 @@ func TestFormatAttributeValue(t *testing.T) {
 	}
 	for _, tt := range unsupported {
 		t.Run(tt.name, func(t *testing.T) {
-			if actual, ok := formatAttributeValue(tt.value); ok {
-				t.Errorf("expected %T to be unsupported, got %q", tt.value, actual)
-			}
+			actual, ok := formatAttributeValue(tt.value)
+			assert.Falsef(t, ok, "expected %T to be unsupported, got %q", tt.value, actual)
 		})
 	}
 	t.Run("ints require one allocation for the formatted value", func(t *testing.T) {
@@ -768,19 +708,14 @@ func TestAttributeExpressionResolve(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := tt.run(context.Background())
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if got != tt.expected {
-				t.Errorf("got %q, expected %q", got, tt.expected)
-			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.expected, got)
 		})
 	}
 	t.Run("expression errors are returned", func(t *testing.T) {
 		expectedErr := errors.New("expected")
-		if _, err := NewAttributeExpression("value", expectedErr).Resolve(context.Background()); !errors.Is(err, expectedErr) {
-			t.Errorf("expected error %v, got %v", expectedErr, err)
-		}
+		_, err := NewAttributeExpression("value", expectedErr).Resolve(context.Background())
+		assert.ErrorIs(t, err, expectedErr)
 	})
 }
 
@@ -837,15 +772,9 @@ func TestScriptTemplateFunctionsAreRenderedToTheScriptWriter(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var w, scriptWriter strings.Builder
-			if err := tt.render(&w, &scriptWriter); err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if w.String() != tt.expected {
-				t.Errorf("got %q, expected %q", w.String(), tt.expected)
-			}
-			if scriptWriter.String() != tt.expectedScript {
-				t.Errorf("got script %q, expected %q", scriptWriter.String(), tt.expectedScript)
-			}
+			require.NoError(t, tt.render(&w, &scriptWriter))
+			assert.Equal(t, tt.expected, w.String())
+			assert.Equal(t, tt.expectedScript, scriptWriter.String())
 		})
 	}
 }
@@ -946,9 +875,7 @@ func TestAttributeExpressionResolveSrcset(t *testing.T) {
 			case templ.SafeURL:
 				got, err = NewAttributeExpression(v).ResolveSrcset(context.Background())
 			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			require.NoError(t, err)
 			if diff := cmp.Diff(tt.expected, got); diff != "" {
 				t.Error(diff)
 			}
@@ -957,9 +884,7 @@ func TestAttributeExpressionResolveSrcset(t *testing.T) {
 	t.Run("spread srcset attributes are sanitized in the same way", func(t *testing.T) {
 		var w strings.Builder
 		err := RenderAttributes(context.Background(), &w, io.Discard, "img", templ.Attributes{"srcset": "https://example.com/a.png 1x, javascript:alert(1) 2x"})
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		require.NoError(t, err)
 		if diff := cmp.Diff(` srcset="https://example.com/a.png 1x, about:invalid#TemplFailedSanitizationURL"`, w.String()); diff != "" {
 			t.Error(diff)
 		}

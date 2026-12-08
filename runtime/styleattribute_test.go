@@ -6,6 +6,7 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/require"
 )
 
 var (
@@ -293,18 +294,14 @@ func TestSanitizeStyleAttribute(t *testing.T) {
 			actual, err := SanitizeStyleAttributeValues(tt.input...)
 
 			if tt.expectedErr != nil {
-				if err == nil {
-					t.Fatal("expected error but got nil")
-				}
+				require.Error(t, err)
 				if diff := cmp.Diff(tt.expectedErr.Error(), err.Error()); diff != "" {
 					t.Errorf("error mismatch (-want +got):\n%s", diff)
 				}
 				return
 			}
 
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			require.NoError(t, err)
 
 			if diff := cmp.Diff(tt.expected, actual); diff != "" {
 				t.Errorf("result mismatch (-want +got):\n%s", diff)

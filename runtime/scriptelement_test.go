@@ -3,6 +3,9 @@ package runtime
 import (
 	"errors"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestScriptContent(t *testing.T) {
@@ -72,21 +75,13 @@ func TestScriptContent(t *testing.T) {
 			t.Parallel()
 			t.Run("inside string literal", func(t *testing.T) {
 				actualInsideStringLiteral, err := ScriptContentInsideStringLiteral(tt.input)
-				if err != nil {
-					t.Fatalf("unexpected error: %s", err)
-				}
-				if actualInsideStringLiteral != tt.expectedInsideStringLiteral {
-					t.Errorf("expected:\n%s\ngot:\n%s", tt.expectedInsideStringLiteral, actualInsideStringLiteral)
-				}
+				require.NoError(t, err)
+				assert.Equal(t, tt.expectedInsideStringLiteral, actualInsideStringLiteral)
 			})
 			t.Run("outside string literal", func(t *testing.T) {
 				actualOutsideStringLiteral, err := ScriptContentOutsideStringLiteral(tt.input)
-				if err != nil {
-					t.Fatalf("unexpected error: %s", err)
-				}
-				if actualOutsideStringLiteral != tt.expectedOutsideStringLiteral {
-					t.Errorf("expected:\n%s\ngot:\n%s", tt.expectedOutsideStringLiteral, actualOutsideStringLiteral)
-				}
+				require.NoError(t, err)
+				assert.Equal(t, tt.expectedOutsideStringLiteral, actualOutsideStringLiteral)
 			})
 		})
 	}
@@ -127,12 +122,8 @@ func TestScriptContentInsideTemplateLiteral(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			actual, err := ScriptContentInsideTemplateLiteral(tt.input)
-			if err != nil {
-				t.Fatalf("unexpected error: %s", err)
-			}
-			if actual != tt.expected {
-				t.Errorf("expected:\n%s\ngot:\n%s", tt.expected, actual)
-			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.expected, actual)
 		})
 	}
 }
@@ -207,12 +198,8 @@ func TestScriptContentInsideRegexp(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			actual, err := ScriptContentInsideRegexp(tt.input)
-			if err != nil {
-				t.Fatalf("unexpected error: %s", err)
-			}
-			if actual != tt.expected {
-				t.Errorf("expected:\n%s\ngot:\n%s", tt.expected, actual)
-			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.expected, actual)
 		})
 	}
 }
@@ -220,28 +207,18 @@ func TestScriptContentInsideRegexp(t *testing.T) {
 func TestScriptContentErrors(t *testing.T) {
 	t.Run("inside string literal", func(t *testing.T) {
 		_, err := ScriptContentInsideStringLiteral("s", errors.New("error"))
-		if err == nil {
-			t.Fatal("expected error")
-		}
-		if err.Error() != "error" {
-			t.Errorf("expected error: %s", err)
-		}
+		require.Error(t, err)
+		assert.Equal(t, "error", err.Error())
 	})
 	t.Run("outside string literal", func(t *testing.T) {
 		_, err := ScriptContentOutsideStringLiteral("s", errors.New("error"))
-		if err == nil {
-			t.Fatal("expected error")
-		}
-		if err.Error() != "error" {
-			t.Errorf("expected error: %s", err)
-		}
+		require.Error(t, err)
+		assert.Equal(t, "error", err.Error())
 	})
 	t.Run("unmarshal error", func(t *testing.T) {
 		_, err := ScriptContentInsideStringLiteral(func() string {
 			return "hello"
 		})
-		if err == nil {
-			t.Fatalf("expected unmarshal error, but got %v", err)
-		}
+		require.Error(t, err)
 	})
 }
