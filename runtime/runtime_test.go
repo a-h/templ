@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestGeneratedTemplate(t *testing.T) {
@@ -13,10 +15,6 @@ func TestGeneratedTemplate(t *testing.T) {
 	}
 	sb := new(strings.Builder)
 	err := GeneratedTemplate(f).Render(context.Background(), sb)
-	if err != nil {
-		t.Errorf("unexpected error: %v", err)
-	}
-	if sb.String() != "Hello, World!" {
-		t.Errorf("expected \"Hello, World!\", got %q", sb.String())
-	}
+	assert.NoError(t, err)
+	assert.Equal(t, "Hello, World!", sb.String())
 }

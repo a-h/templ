@@ -5,6 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestGetWatchedString(t *testing.T) {
@@ -43,38 +46,24 @@ func TestGetWatchedString(t *testing.T) {
 			// the file's mod time to determine whether to use the cache or read
 			// from disk.
 			testFile := filepath.Join(tmpDir, tt.fileName)
-			if err := os.MkdirAll(filepath.Dir(testFile), 0755); err != nil {
-				t.Fatalf("failed to create directory: %v", err)
-			}
-			if err := os.WriteFile(testFile, []byte("test"), 0644); err != nil {
-				t.Fatalf("failed to write test file: %v", err)
-			}
+			require.NoError(t, os.MkdirAll(filepath.Dir(testFile), 0755))
+			require.NoError(t, os.WriteFile(testFile, []byte("test"), 0644))
 
 			resolvedPath, err := filepath.EvalSymlinks(testFile)
-			if err != nil {
-				t.Fatalf("failed to eval symlinks for test file: %v", err)
-			}
+			require.NoError(t, err)
 			txtFile := GetDevModeTextFileName(resolvedPath)
-			if err := os.WriteFile(txtFile, []byte("txt_file_value"), 0644); err != nil {
-				t.Fatalf("failed to write txt file: %v", err)
-			}
+			require.NoError(t, os.WriteFile(txtFile, []byte("txt_file_value"), 0644))
 
 			watchRootPath := filepath.Join(tmpDir, tt.watchRoot)
-			if err := os.MkdirAll(watchRootPath, 0755); err != nil {
-				t.Fatalf("failed to create watch root directory: %v", err)
-			}
+			require.NoError(t, os.MkdirAll(watchRootPath, 0755))
 			loader := NewStringLoader(watchRootPath)
 
 			// Act.
 			actual, err := loader.GetWatchedString(testFile, 1, "templ_file_value")
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			require.NoError(t, err)
 
 			// Assert.
-			if actual != tt.expected {
-				t.Errorf("expected %q, got %q", tt.expected, actual)
-			}
+			assert.Equal(t, tt.expected, actual)
 		})
 	}
 }
@@ -85,30 +74,22 @@ func TestWatchMode(t *testing.T) {
 	t.Run("GetDevModeTextFileName respects the TEMPL_DEV_MODE_ROOT environment variable", func(t *testing.T) {
 		expected := "/tmp/templ_14a26e43676c091fa17a7f4eccbbf62a44339e3cc6454b9a82c042227a21757f.txt"
 		actual := GetDevModeTextFileName("test.templ")
-		if actual != expected {
-			t.Errorf("got %q, want %q", actual, expected)
-		}
+		assert.Equal(t, expected, actual)
 	})
 	t.Run("GetDevModeTextFileName replaces _templ.go with .templ", func(t *testing.T) {
 		expected := "/tmp/templ_14a26e43676c091fa17a7f4eccbbf62a44339e3cc6454b9a82c042227a21757f.txt"
 		actual := GetDevModeTextFileName("test_templ.go")
-		if actual != expected {
-			t.Errorf("got %q, want %q", actual, expected)
-		}
+		assert.Equal(t, expected, actual)
 	})
 	t.Run("GetDevModeTextFileName accepts absolute Linux paths", func(t *testing.T) {
 		expected := "/tmp/templ_629591f679da14bbba764530c2965c6c8d3a8931f0ba867104c2ec441691ae22.txt"
 		actual := GetDevModeTextFileName("/home/user/test.templ")
-		if actual != expected {
-			t.Errorf("got %q, want %q", actual, expected)
-		}
+		assert.Equal(t, expected, actual)
 	})
 	t.Run("GetDevModeTextFileName accepts absolute Windows paths, which are normalized to Unix style before hashing", func(t *testing.T) {
 		expected := "/tmp/templ_f0321c47222350b736aaa2d18a2b313be03da4fd4ebd80af5745434d8776376f.txt"
 		actual := GetDevModeTextFileName(`C:\Windows\System32\test.templ`)
-		if actual != expected {
-			t.Errorf("got %q, want %q", actual, expected)
-		}
+		assert.Equal(t, expected, actual)
 	})
 }
 
@@ -167,32 +148,21 @@ func TestGetWatchedStringThrottle(t *testing.T) {
 			tmpDir := t.TempDir()
 			t.Setenv("TEMPL_DEV_MODE_ROOT", tmpDir)
 			templFile, txtFile := writeWatchFiles(t, tmpDir, "first")
-			if err := os.Chtimes(txtFile, firstModTime, firstModTime); err != nil {
-				t.Fatalf("failed to set txt file mtime: %v", err)
-			}
+			require.NoError(t, os.Chtimes(txtFile, firstModTime, firstModTime))
 			loader := NewStringLoader(tmpDir)
 			loader.Now = func() time.Time { return start }
-			if _, err := loader.GetWatchedString(templFile, 1, "templ_file_value"); err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			_, err := loader.GetWatchedString(templFile, 1, "templ_file_value")
+			require.NoError(t, err)
 
 			// Act.
-			if err := os.WriteFile(txtFile, []byte("second"), 0644); err != nil {
-				t.Fatalf("failed to write txt file: %v", err)
-			}
-			if err := os.Chtimes(txtFile, tt.modTime, tt.modTime); err != nil {
-				t.Fatalf("failed to set txt file mtime: %v", err)
-			}
+			require.NoError(t, os.WriteFile(txtFile, []byte("second"), 0644))
+			require.NoError(t, os.Chtimes(txtFile, tt.modTime, tt.modTime))
 			loader.Now = func() time.Time { return start.Add(tt.elapsed) }
 			actual, err := loader.GetWatchedString(templFile, 1, "templ_file_value")
 
 			// Assert.
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if actual != tt.expected {
-				t.Errorf("expected %q, got %q", tt.expected, actual)
-			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.expected, actual)
 		})
 	}
 }
@@ -203,21 +173,16 @@ func TestGetWatchedStringRetriesMissingFile(t *testing.T) {
 	t.Setenv("TEMPL_DEV_MODE_ROOT", tmpDir)
 	loader := NewStringLoader(tmpDir)
 	templFile := filepath.Join(tmpDir, "file_templ.go")
-	if _, err := loader.GetWatchedString(templFile, 1, "templ_file_value"); err == nil {
-		t.Fatal("expected an error for a file that doesn't exist yet")
-	}
+	_, err := loader.GetWatchedString(templFile, 1, "templ_file_value")
+	require.Error(t, err, "before creating the file")
 
 	// Act.
 	writeWatchFiles(t, tmpDir, "txt_file_value")
 	actual, err := loader.GetWatchedString(templFile, 1, "templ_file_value")
 
 	// Assert.
-	if err != nil {
-		t.Fatalf("unexpected error once the file exists: %v", err)
-	}
-	if actual != "txt_file_value" {
-		t.Errorf("expected %q, got %q", "txt_file_value", actual)
-	}
+	require.NoError(t, err, "after creating the file")
+	assert.Equal(t, "txt_file_value", actual)
 }
 
 func BenchmarkGetWatchedString(b *testing.B) {
