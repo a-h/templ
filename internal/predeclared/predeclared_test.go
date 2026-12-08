@@ -3,6 +3,9 @@ package predeclared
 import (
 	"fmt"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type namedString string
@@ -24,12 +27,8 @@ func TestFormatString(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			actual, ok := FormatString(tt.input)
-			if ok != tt.expectedOK {
-				t.Fatalf("expected ok %v, got %v", tt.expectedOK, ok)
-			}
-			if actual != tt.expected {
-				t.Errorf("expected %q, got %q", tt.expected, actual)
-			}
+			require.Equal(t, tt.expectedOK, ok)
+			assert.Equal(t, tt.expected, actual)
 		})
 	}
 }

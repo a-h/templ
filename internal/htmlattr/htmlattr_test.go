@@ -3,6 +3,8 @@ package htmlattr
 import (
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 // TestClassify covers GHSA-94c2-xg24-pwhv: every attribute whose value can
@@ -92,9 +94,7 @@ func TestClassify(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := Classify(tt.elementName, tt.attrName); got != tt.expected {
-				t.Errorf("got %d, expected %d", got, tt.expected)
-			}
+			assert.Equal(t, tt.expected, Classify(tt.elementName, tt.attrName))
 		})
 	}
 }
@@ -114,9 +114,7 @@ func TestToLowerASCII(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := toLowerASCII(tt.input); got != tt.expected {
-				t.Errorf("got %q, expected %q", got, tt.expected)
-			}
+			assert.Equal(t, tt.expected, toLowerASCII(tt.input))
 		})
 	}
 	t.Run("lowercase names do not require allocations", func(t *testing.T) {
@@ -151,9 +149,7 @@ func TestIsAnimationTargetURL(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := IsAnimationTargetURL(tt.attributeName); got != tt.expected {
-				t.Errorf("got %t, expected %t", got, tt.expected)
-			}
+			assert.Equal(t, tt.expected, IsAnimationTargetURL(tt.attributeName))
 		})
 	}
 }
@@ -188,9 +184,7 @@ func TestIsValidName(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := IsValidName(tt.attrName); got != tt.expected {
-				t.Errorf("got %t, expected %t", got, tt.expected)
-			}
+			assert.Equal(t, tt.expected, IsValidName(tt.attrName))
 		})
 	}
 }

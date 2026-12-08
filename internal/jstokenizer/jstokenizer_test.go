@@ -1,11 +1,12 @@
 package jstokenizer
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/a-h/parse"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 const value = "{{ x }}"
@@ -471,28 +472,20 @@ func TestTokenizerDeterminesTheContextOfValues(t *testing.T) {
 					continue
 				}
 				_, ok, err := tokenizer.ReadComment(pi)
-				if err != nil {
-					t.Fatalf("unexpected error reading comment: %v", err)
-				}
+				require.NoError(t, err, "reading comment")
 				if ok {
 					continue
 				}
 				_, ok, err = tokenizer.Read(pi)
-				if err != nil {
-					t.Fatalf("unexpected error reading token: %v", err)
-				}
+				require.NoError(t, err, "reading token")
 				if !ok {
 					break
 				}
 			}
-			if !found {
-				t.Fatalf("no value found")
-			}
-			if !errors.Is(actualErr, tt.expectedErr) {
-				t.Fatalf("expected error %v, got %v", tt.expectedErr, actualErr)
-			}
-			if tt.expectedErr == nil && actual != tt.expected {
-				t.Errorf("expected context %v, got %v", tt.expected, actual)
+			require.True(t, found, "no value found")
+			require.ErrorIs(t, actualErr, tt.expectedErr)
+			if tt.expectedErr == nil {
+				assert.Equal(t, tt.expected, actual, "token context")
 			}
 		})
 	}
@@ -548,9 +541,7 @@ func TestTokenizerReadsTokens(t *testing.T) {
 			var actual []string
 			for {
 				token, ok, err := tokenizer.Read(pi)
-				if err != nil {
-					t.Fatalf("unexpected error: %v", err)
-				}
+				require.NoError(t, err)
 				if !ok {
 					break
 				}
