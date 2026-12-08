@@ -9,48 +9,33 @@ import (
 
 	"github.com/a-h/templ/cmd/templ/generatecmd"
 	"github.com/a-h/templ/cmd/templ/testproject"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestSymlink(t *testing.T) {
 	t.Run("can generate if root is symlink", func(t *testing.T) {
 		// templ generate -f templates.templ
 		dir, err := testproject.Create("github.com/a-h/templ/cmd/templ/testproject")
-		if err != nil {
-			t.Fatalf("failed to create test project: %v", err)
-		}
+		require.NoError(t, err, "failed to create test project")
 		defer func() {
-			if err := os.RemoveAll(dir); err != nil {
-				t.Errorf("failed to remove test project directory: %v", err)
-			}
+			assert.NoError(t, os.RemoveAll(dir))
 		}()
 
 		symlinkPath := dir + "-symlink"
-		err = os.Symlink(dir, symlinkPath)
-		if err != nil {
-			t.Fatalf("failed to create dir symlink: %v", err)
-		}
+		require.NoError(t, os.Symlink(dir, symlinkPath))
 		defer func() {
-			if err = os.Remove(symlinkPath); err != nil {
-				t.Errorf("failed to remove symlink directory: %v", err)
-			}
+			assert.NoError(t, os.Remove(symlinkPath))
 		}()
 
 		// Delete the templates_templ.go file to ensure it is generated.
-		err = os.Remove(path.Join(symlinkPath, "templates_templ.go"))
-		if err != nil {
-			t.Fatalf("failed to remove templates_templ.go: %v", err)
-		}
+		require.NoError(t, os.Remove(path.Join(symlinkPath, "templates_templ.go")))
 
 		// Run the generate command.
-		err = generatecmd.Run(context.Background(), io.Discard, io.Discard, []string{"-path", symlinkPath})
-		if err != nil {
-			t.Fatalf("failed to run generate command: %v", err)
-		}
+		require.NoError(t, generatecmd.Run(context.Background(), io.Discard, io.Discard, []string{"-path", symlinkPath}))
 
 		// Check the templates_templ.go file was created.
 		_, err = os.Stat(path.Join(symlinkPath, "templates_templ.go"))
-		if err != nil {
-			t.Fatalf("templates_templ.go was not created: %v", err)
-		}
+		require.NoError(t, err, "templates_templ.go was not created")
 	})
 }

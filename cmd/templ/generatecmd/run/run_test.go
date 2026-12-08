@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/a-h/templ/cmd/templ/generatecmd/run"
+	"github.com/stretchr/testify/require"
 )
 
 //go:embed testprogram/*
@@ -24,28 +25,18 @@ func TestGoRun(t *testing.T) {
 
 	// Copy testprogram to a temporary directory.
 	dir, err := os.MkdirTemp("", "testprogram")
-	if err != nil {
-		t.Fatalf("failed to make test dir: %v", err)
-	}
+	require.NoError(t, err, "failed to make test directory")
 	files, err := testprogram.ReadDir("testprogram")
-	if err != nil {
-		t.Fatalf("failed to read embedded dir: %v", err)
-	}
+	require.NoError(t, err, "failed to read embedded directory")
 	for _, file := range files {
 		srcFileName := "testprogram/" + file.Name()
 		srcData, err := testprogram.ReadFile(srcFileName)
-		if err != nil {
-			t.Fatalf("failed to read src file %q: %v", srcFileName, err)
-		}
+		require.NoErrorf(t, err, "failed to read source file %q", srcFileName)
 		tgtFileName := filepath.Join(dir, file.Name())
-		if err = os.WriteFile(tgtFileName, srcData, 0644); err != nil {
-			t.Fatalf("failed to write tgt file %q: %v", tgtFileName, err)
-		}
+		require.NoErrorf(t, os.WriteFile(tgtFileName, srcData, 0644), "failed to write target file %q", tgtFileName)
 	}
 	// Rename the go.mod.embed file to go.mod.
-	if err := os.Rename(filepath.Join(dir, "go.mod.embed"), filepath.Join(dir, "go.mod")); err != nil {
-		t.Fatalf("failed to rename go.mod.embed: %v", err)
-	}
+	require.NoError(t, os.Rename(filepath.Join(dir, "go.mod.embed"), filepath.Join(dir, "go.mod")))
 
 	tests := []struct {
 		name string
@@ -68,27 +59,19 @@ func TestGoRun(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := context.Background()
 			cmd, err := run.Run(ctx, dir, tt.cmd)
-			if err != nil {
-				t.Fatalf("failed to run program: %v", err)
-			}
+			require.NoError(t, err, "failed to run program")
 
 			time.Sleep(1 * time.Second)
 
 			pid := cmd.Process.Pid
 
-			if err := run.KillAll(); err != nil {
-				t.Fatalf("failed to kill all: %v", err)
-			}
+			require.NoError(t, run.KillAll())
 
 			// Check the parent process is no longer running.
-			if err := cmd.Process.Signal(os.Signal(syscall.Signal(0))); err == nil {
-				t.Fatalf("process %d is still running", pid)
-			}
+			require.Errorf(t, cmd.Process.Signal(os.Signal(syscall.Signal(0))), "process %d is still running", pid)
 			// Check that the child was stopped.
 			body, err := readResponse("http://localhost:7777")
-			if err == nil {
-				t.Fatalf("child process is still running: %s", body)
-			}
+			require.Errorf(t, err, "child process is still running: %s", body)
 		})
 	}
 }

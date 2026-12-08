@@ -9,13 +9,14 @@ import (
 	"os"
 	"path"
 	"regexp"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/a-h/templ/cmd/templ/testproject"
 	"github.com/a-h/templ/runtime"
 	"github.com/fsnotify/fsnotify"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -23,49 +24,30 @@ func TestGenerate(t *testing.T) {
 	t.Run("can print help", func(t *testing.T) {
 		// templ generate -help
 		stdout := &bytes.Buffer{}
-		err := Run(context.Background(), stdout, io.Discard, []string{"-help"})
-		if err != nil {
-			t.Fatalf("failed to run generate command: %v", err)
-		}
-		if !strings.Contains(stdout.String(), "usage: templ generate") {
-			t.Fatalf("expected help output, got: %s", stdout.String())
-		}
+		require.NoError(t, Run(context.Background(), stdout, io.Discard, []string{"-help"}))
+		require.Contains(t, stdout.String(), "usage: templ generate")
 	})
 	t.Run("can generate a file in place", func(t *testing.T) {
 		// templ generate -f templates.templ
 		dir, err := testproject.Create("github.com/a-h/templ/cmd/templ/testproject")
-		if err != nil {
-			t.Fatalf("failed to create test project: %v", err)
-		}
+		require.NoError(t, err)
 		defer func() {
-			if err := os.RemoveAll(dir); err != nil {
-				t.Errorf("failed to remove test project directory: %v", err)
-			}
+			assert.NoError(t, os.RemoveAll(dir))
 		}()
 
 		// Delete the templates_templ.go file to ensure it is generated.
-		err = os.Remove(path.Join(dir, "templates_templ.go"))
-		if err != nil {
-			t.Fatalf("failed to remove templates_templ.go: %v", err)
-		}
+		require.NoError(t, os.Remove(path.Join(dir, "templates_templ.go")))
 
 		// Run the generate command.
-		err = Run(context.Background(), io.Discard, io.Discard, []string{"-f", path.Join(dir, "templates.templ")})
-		if err != nil {
-			t.Fatalf("failed to run generate command: %v", err)
-		}
+		require.NoError(t, Run(context.Background(), io.Discard, io.Discard, []string{"-f", path.Join(dir, "templates.templ")}))
 
 		// Check the templates_templ.go file was created.
 		_, err = os.Stat(path.Join(dir, "templates_templ.go"))
-		if err != nil {
-			t.Fatalf("templates_templ.go was not created: %v", err)
-		}
+		require.NoError(t, err, "templates_templ.go was not created")
 	})
 	t.Run("check succeeds when files are up to date", func(t *testing.T) {
 		dir, err := testproject.Create("github.com/a-h/templ/cmd/templ/testproject")
-		if err != nil {
-			t.Fatalf("failed to create test project: %v", err)
-		}
+		require.NoError(t, err)
 		defer func() {
 			if err := os.RemoveAll(dir); err != nil {
 				t.Logf("failed to remove temp dir: %v", err)
@@ -73,22 +55,14 @@ func TestGenerate(t *testing.T) {
 		}()
 
 		// First, generate the file so it is up to date.
-		err = Run(context.Background(), io.Discard, io.Discard, []string{"-f", path.Join(dir, "templates.templ")})
-		if err != nil {
-			t.Fatalf("failed to generate: %v", err)
-		}
+		require.NoError(t, Run(context.Background(), io.Discard, io.Discard, []string{"-f", path.Join(dir, "templates.templ")}))
 
 		// Now run in check mode; it should succeed.
-		err = Run(context.Background(), io.Discard, io.Discard, []string{"-check", "-f", path.Join(dir, "templates.templ")})
-		if err != nil {
-			t.Fatalf("expected check to pass, got error: %v", err)
-		}
+		require.NoError(t, Run(context.Background(), io.Discard, io.Discard, []string{"-check", "-f", path.Join(dir, "templates.templ")}))
 	})
 	t.Run("check fails when files are out of date", func(t *testing.T) {
 		dir, err := testproject.Create("github.com/a-h/templ/cmd/templ/testproject")
-		if err != nil {
-			t.Fatalf("failed to create test project: %v", err)
-		}
+		require.NoError(t, err)
 		defer func() {
 			if err := os.RemoveAll(dir); err != nil {
 				t.Logf("failed to remove temp dir: %v", err)
@@ -96,35 +70,21 @@ func TestGenerate(t *testing.T) {
 		}()
 
 		// Delete the generated file to simulate stale output.
-		if err := os.Remove(path.Join(dir, "templates_templ.go")); err != nil {
-			t.Fatalf("failed to remove generated file: %v", err)
-		}
+		require.NoError(t, os.Remove(path.Join(dir, "templates_templ.go")))
 
 		err = Run(context.Background(), io.Discard, io.Discard, []string{"-check", "-f", path.Join(dir, "templates.templ")})
-		if err == nil {
-			t.Fatal("expected check to fail when generated file is missing")
-		}
-		if !strings.Contains(err.Error(), "not up to date:") {
-			t.Fatalf("expected 'not up to date' error, got: %v", err)
-		}
+		require.ErrorContains(t, err, "not up to date:")
 	})
 	t.Run("can generate a file in watch mode", func(t *testing.T) {
 		// templ generate -f templates.templ
 		dir, err := testproject.Create("github.com/a-h/templ/cmd/templ/testproject")
-		if err != nil {
-			t.Fatalf("failed to create test project: %v", err)
-		}
+		require.NoError(t, err)
 		defer func() {
-			if err := os.RemoveAll(dir); err != nil {
-				t.Errorf("failed to remove test project directory: %v", err)
-			}
+			assert.NoError(t, os.RemoveAll(dir))
 		}()
 
 		// Delete the templates_templ.go file to ensure it is generated.
-		err = os.Remove(path.Join(dir, "templates_templ.go"))
-		if err != nil {
-			t.Fatalf("failed to remove templates_templ.go: %v", err)
-		}
+		require.NoError(t, os.Remove(path.Join(dir, "templates_templ.go")))
 		ctx, cancel := context.WithCancel(context.Background())
 
 		var eg errgroup.Group
@@ -146,51 +106,36 @@ func TestGenerate(t *testing.T) {
 			}
 			break
 		}
-		if err != nil {
-			t.Errorf("template files were not created: %v", err)
-		}
+		assert.NoError(t, err, "template files were not created")
 
 		cancel()
-		if err := eg.Wait(); err != nil {
-			t.Errorf("generate command failed: %v", err)
-		}
+		assert.NoError(t, eg.Wait())
 
 		// Check the templates_templ.txt file was removed.
 		_, err = os.Stat(path.Join(dir, devModeTextFileName))
-		if err == nil {
-			t.Error("templates_templ.txt was not removed")
-		}
+		assert.Error(t, err, "templates_templ.txt was not removed")
 	})
 	t.Run("a non-watch generate does not delete dev mode text files", func(t *testing.T) {
 		// A one-off `templ generate` must not delete the dev mode text files
 		// of a watch session that may still be running.
 		dir, err := testproject.Create("github.com/a-h/templ/cmd/templ/testproject")
-		if err != nil {
-			t.Fatalf("failed to create test project: %v", err)
-		}
+		require.NoError(t, err)
 		t.Cleanup(func() { removeDir(t, dir) })
 
 		// Simulate a running watch session by creating its dev mode text file.
 		txtFile := runtime.GetDevModeTextFileName(path.Join(dir, "templates.templ"))
-		if err := os.WriteFile(txtFile, []byte("existing content"), 0o644); err != nil {
-			t.Fatalf("failed to write dev mode text file: %v", err)
-		}
+		require.NoError(t, os.WriteFile(txtFile, []byte("existing content"), 0o644))
 		t.Cleanup(func() { removeFile(t, txtFile) })
 
-		if err := Run(context.Background(), io.Discard, io.Discard, []string{"-path", dir}); err != nil {
-			t.Fatalf("failed to run generate command: %v", err)
-		}
-		if _, err := os.Stat(txtFile); err != nil {
-			t.Fatalf("dev mode text file was deleted by a non-watch generate: %v", err)
-		}
+		require.NoError(t, Run(context.Background(), io.Discard, io.Discard, []string{"-path", dir}))
+		_, err = os.Stat(txtFile)
+		require.NoError(t, err)
 	})
 	t.Run("a missing dev mode text file is recreated on regeneration", func(t *testing.T) {
 		// If the dev mode text file is deleted externally, the next generation
 		// must rewrite it even when the template's literals are unchanged.
 		dir, err := testproject.Create("github.com/a-h/templ/cmd/templ/testproject")
-		if err != nil {
-			t.Fatalf("failed to create test project: %v", err)
-		}
+		require.NoError(t, err)
 		t.Cleanup(func() { removeDir(t, dir) })
 
 		fseh := NewFSEventHandler(slog.New(slog.DiscardHandler), dir, true, nil, false, false, FileWriter, false)
@@ -199,36 +144,26 @@ func TestGenerate(t *testing.T) {
 		t.Cleanup(func() { removeFile(t, txtFile) })
 
 		event := fsnotify.Event{Name: templFile, Op: fsnotify.Create}
-		if _, err := fseh.HandleEvent(context.Background(), event); err != nil {
-			t.Fatalf("first HandleEvent failed: %v", err)
-		}
-		if _, err := os.Stat(txtFile); err != nil {
-			t.Fatalf("dev mode text file was not created: %v", err)
-		}
+		_, err = fseh.HandleEvent(context.Background(), event)
+		require.NoError(t, err, "first event")
+		_, err = os.Stat(txtFile)
+		require.NoError(t, err, "dev mode text file was not created")
 
 		// Delete the file, then regenerate. Content is unchanged (so the hash
 		// matches), but the mod time is bumped to trigger a new event.
-		if err := os.Remove(txtFile); err != nil {
-			t.Fatalf("failed to remove dev mode text file: %v", err)
-		}
+		require.NoError(t, os.Remove(txtFile))
 		future := time.Now().Add(time.Hour)
-		if err := os.Chtimes(templFile, future, future); err != nil {
-			t.Fatalf("failed to bump templ file mod time: %v", err)
-		}
-		if _, err := fseh.HandleEvent(context.Background(), event); err != nil {
-			t.Fatalf("second HandleEvent failed: %v", err)
-		}
-		if _, err := os.Stat(txtFile); err != nil {
-			t.Fatalf("dev mode text file was not recreated after deletion: %v", err)
-		}
+		require.NoError(t, os.Chtimes(templFile, future, future))
+		_, err = fseh.HandleEvent(context.Background(), event)
+		require.NoError(t, err, "second event")
+		_, err = os.Stat(txtFile)
+		require.NoError(t, err, "dev mode text file was not recreated after deletion")
 	})
 }
 
 func removeDir(t *testing.T, dir string) {
 	t.Helper()
-	if err := os.RemoveAll(dir); err != nil {
-		t.Errorf("failed to remove test project directory: %v", err)
-	}
+	assert.NoError(t, os.RemoveAll(dir))
 }
 
 func removeFile(t *testing.T, name string) {
@@ -243,45 +178,27 @@ func TestCheckWriter(t *testing.T) {
 		dir := t.TempDir()
 		f := path.Join(dir, "test.go")
 		content := []byte("package main\n")
-		if err := os.WriteFile(f, content, 0o644); err != nil {
-			t.Fatalf("failed to write file: %v", err)
-		}
+		require.NoError(t, os.WriteFile(f, content, 0o644))
 
 		writer, getChanged := NewCheckWriter()
-		if err := writer(f, content); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if changed := getChanged(); len(changed) != 0 {
-			t.Fatalf("expected no changed files, got %v", changed)
-		}
+		require.NoError(t, writer(f, content))
+		require.Empty(t, getChanged())
 	})
 	t.Run("records filename when content differs", func(t *testing.T) {
 		dir := t.TempDir()
 		f := path.Join(dir, "test.go")
-		if err := os.WriteFile(f, []byte("old content"), 0o644); err != nil {
-			t.Fatalf("failed to write file: %v", err)
-		}
+		require.NoError(t, os.WriteFile(f, []byte("old content"), 0o644))
 
 		writer, getChanged := NewCheckWriter()
-		if err := writer(f, []byte("new content")); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		changed := getChanged()
-		if len(changed) != 1 || changed[0] != f {
-			t.Fatalf("expected [%s], got %v", f, changed)
-		}
+		require.NoError(t, writer(f, []byte("new content")))
+		require.Equal(t, []string{f}, getChanged())
 	})
 	t.Run("records filename when file does not exist", func(t *testing.T) {
 		f := path.Join(t.TempDir(), "nonexistent.go")
 
 		writer, getChanged := NewCheckWriter()
-		if err := writer(f, []byte("content")); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		changed := getChanged()
-		if len(changed) != 1 || changed[0] != f {
-			t.Fatalf("expected [%s], got %v", f, changed)
-		}
+		require.NoError(t, writer(f, []byte("content")))
+		require.Equal(t, []string{f}, getChanged())
 	})
 }
 
@@ -343,15 +260,11 @@ func TestDefaultWatchPattern(t *testing.T) {
 		},
 	}
 	wpRegexp, err := regexp.Compile(defaultWatchPattern)
-	if err != nil {
-		t.Fatalf("failed to compile default watch pattern: %v", err)
-	}
+	require.NoError(t, err, "failed to compile default watch pattern")
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			if wpRegexp.MatchString(test.input) != test.matches {
-				t.Fatalf("expected match of %q to be %v", test.input, test.matches)
-			}
+			require.Equalf(t, test.matches, wpRegexp.MatchString(test.input), "matching %q", test.input)
 		})
 	}
 }
@@ -359,110 +272,64 @@ func TestDefaultWatchPattern(t *testing.T) {
 func TestArgs(t *testing.T) {
 	t.Run("Help is true if the help flag is set", func(t *testing.T) {
 		_, _, help, err := NewArguments(io.Discard, io.Discard, []string{"-help"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !help {
-			t.Fatal("expected help to be true")
-		}
+		require.NoError(t, err)
+		require.True(t, help)
 	})
 	t.Run("Help is false if the help flag is not set", func(t *testing.T) {
 		_, _, help, err := NewArguments(io.Discard, io.Discard, []string{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if help {
-			t.Fatal("expected help to be false")
-		}
+		require.NoError(t, err)
+		require.False(t, help)
 	})
 	t.Run("The worker count is set to the number of CPUs if not specified", func(t *testing.T) {
 		args, _, _, err := NewArguments(io.Discard, io.Discard, []string{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if args.WorkerCount == 0 {
-			t.Fatal("expected worker count to be set to the number of CPUs")
-		}
+		require.NoError(t, err)
+		require.NotZero(t, args.WorkerCount)
 	})
 	t.Run("If toStdout is true, the file name must be specified", func(t *testing.T) {
 		_, _, _, err := NewArguments(io.Discard, io.Discard, []string{"-stdout"})
-		if err == nil {
-			t.Fatal("expected error when toStdout is true but no file name is specified")
-		}
+		require.Error(t, err)
 	})
 	t.Run("If toStdout is true, and the file name is specified, it writes to stdout", func(t *testing.T) {
 		args, _, _, err := NewArguments(io.Discard, io.Discard, []string{"-stdout", "-f", "output.templ"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if args.FileName != "output.templ" {
-			t.Fatalf("expected file name to be 'output.templ', got '%s'", args.FileName)
-		}
-		if args.FileWriter == nil {
-			t.Fatal("expected FileWriter to be set when toStdout is true")
-		}
+		require.NoError(t, err)
+		require.Equal(t, "output.templ", args.FileName)
+		require.NotNil(t, args.FileWriter)
 	})
 	t.Run("If the watchPattern is empty, it defaults to the default pattern", func(t *testing.T) {
 		args, _, _, err := NewArguments(io.Discard, io.Discard, []string{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if args.WatchPattern.String() != defaultWatchPattern {
-			t.Fatalf("expected watch pattern to be %q, got %q", defaultWatchPattern, args.WatchPattern.String())
-		}
+		require.NoError(t, err)
+		require.Equal(t, defaultWatchPattern, args.WatchPattern.String())
 	})
 	t.Run("If the watchPattern is set, it is checked for validity", func(t *testing.T) {
 		_, _, _, err := NewArguments(io.Discard, io.Discard, []string{"-watch-pattern", "invalid[pattern"})
-		if err == nil {
-			t.Fatal("expected error when watch pattern is invalid")
-		}
+		require.Error(t, err)
 	})
 	t.Run("If the watch flag is set, watch is set to true", func(t *testing.T) {
 		args, _, _, err := NewArguments(io.Discard, io.Discard, []string{"-watch"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !args.Watch {
-			t.Fatal("expected watch to be true when the watch flag is set")
-		}
+		require.NoError(t, err)
+		require.True(t, args.Watch)
 	})
 	t.Run("If the watch flag is not set, watch is false", func(t *testing.T) {
 		args, _, _, err := NewArguments(io.Discard, io.Discard, []string{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if args.Watch {
-			t.Fatal("expected watch to be false when the watch flag is not set")
-		}
+		require.NoError(t, err)
+		require.False(t, args.Watch)
 	})
 	t.Run("The cmd flag can be set to specify a command to run after generating", func(t *testing.T) {
 		args, _, _, err := NewArguments(io.Discard, io.Discard, []string{"-cmd", "echo hello"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if args.Command != "echo hello" {
-			t.Fatalf("expected command to be 'echo hello', got '%s'", args.Command)
-		}
+		require.NoError(t, err)
+		require.Equal(t, "echo hello", args.Command)
 	})
 	t.Run("-check sets Check to true", func(t *testing.T) {
 		args, _, _, err := NewArguments(io.Discard, io.Discard, []string{"-check"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !args.Check {
-			t.Fatal("expected Check to be true")
-		}
+		require.NoError(t, err)
+		require.True(t, args.Check)
 	})
 	t.Run("-check with -watch returns an error", func(t *testing.T) {
 		_, _, _, err := NewArguments(io.Discard, io.Discard, []string{"-check", "-watch"})
-		if err == nil {
-			t.Fatal("expected error when -check and -watch are both set")
-		}
+		require.Error(t, err)
 	})
 	t.Run("-check with -stdout returns an error", func(t *testing.T) {
 		_, _, _, err := NewArguments(io.Discard, io.Discard, []string{"-check", "-stdout", "-f", "test.templ"})
-		if err == nil {
-			t.Fatal("expected error when -check and -stdout are both set")
-		}
+		require.Error(t, err)
 	})
 }
