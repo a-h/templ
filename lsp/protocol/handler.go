@@ -38,19 +38,16 @@ func CancelHandler(handler jsonrpc2.Handler) jsonrpc2.Handler {
 			return handler(ctx, reply, req)
 		}
 
-		var params CancelParams
+		var params struct {
+			ID *jsonrpc2.ID `json:"id"`
+		}
 		if err := json.Unmarshal(req.Params(), &params); err != nil {
 			return replyParseError(ctx, reply, err)
 		}
-
-		switch id := params.ID.(type) {
-		case int32:
-			canceller(jsonrpc2.NewNumberID(id))
-		case string:
-			canceller(jsonrpc2.NewStringID(id))
-		default:
-			return replyParseError(ctx, reply, fmt.Errorf("request ID %v malformed", id))
+		if params.ID == nil {
+			return replyParseError(ctx, reply, fmt.Errorf("missing cancellation request ID"))
 		}
+		canceller(*params.ID)
 
 		return reply(ctx, nil, nil)
 	}
@@ -84,5 +81,5 @@ func notifyCancel(ctx context.Context, conn jsonrpc2.Conn, id jsonrpc2.ID) {
 }
 
 func replyParseError(ctx context.Context, reply jsonrpc2.Replier, err error) error {
-	return reply(ctx, nil, fmt.Errorf("%s: %w", jsonrpc2.ErrParse, err))
+	return reply(ctx, nil, fmt.Errorf("%w: %w", jsonrpc2.ErrParse, err))
 }
