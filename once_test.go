@@ -8,6 +8,7 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/require"
 )
 
 type onceHandleTest struct {
@@ -72,9 +73,7 @@ func TestOnceHandle(t *testing.T) {
 			for i, test := range tt.tests {
 				t.Run(fmt.Sprintf("render %d/%d", i+1, len(tt.tests)), func(t *testing.T) {
 					html, err := templ.ToGoHTML(test.ctx, c)
-					if err != nil {
-						t.Fatalf("unexpected error: %v", err)
-					}
+					require.NoError(t, err)
 					if diff := cmp.Diff(test.expected, string(html)); diff != "" {
 						t.Errorf("unexpected diff:\n%v", diff)
 					}
@@ -90,15 +89,9 @@ func TestOnceHandle(t *testing.T) {
 		c2 := h2.Once()
 		c3 := h2.Once()
 		var w strings.Builder
-		if err := c1.Render(ctx, &w); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if err := c2.Render(ctx, &w); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if err := c3.Render(ctx, &w); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		require.NoError(t, c1.Render(ctx, &w))
+		require.NoError(t, c2.Render(ctx, &w))
+		require.NoError(t, c3.Render(ctx, &w))
 		if diff := cmp.Diff("hellohello", w.String()); diff != "" {
 			t.Errorf("unexpected diff:\n%v", diff)
 		}
@@ -107,9 +100,7 @@ func TestOnceHandle(t *testing.T) {
 		ctx := templ.WithChildren(context.Background(), templ.Raw("child"))
 		o := templ.NewOnceHandle(templ.WithComponent(templ.Raw("c"))).Once()
 		var w strings.Builder
-		if err := o.Render(ctx, &w); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		require.NoError(t, o.Render(ctx, &w))
 		if diff := cmp.Diff("c", w.String()); diff != "" {
 			t.Errorf("unexpected diff:\n%v", diff)
 		}

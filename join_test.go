@@ -9,21 +9,20 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/require"
 )
 
 func TestJoin(t *testing.T) {
 	compErr := errors.New("component error")
 
 	hello := templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
-		if _, err := io.WriteString(w, "Hello"); err != nil {
-			t.Fatalf("failed to write string: %v", err)
-		}
+		_, err := io.WriteString(w, "Hello")
+		require.NoError(t, err)
 		return nil
 	})
 	world := templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
-		if _, err := io.WriteString(w, "World"); err != nil {
-			t.Fatalf("failed to write string: %v", err)
-		}
+		_, err := io.WriteString(w, "World")
+		require.NoError(t, err)
 		return nil
 	})
 	err := templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
@@ -70,8 +69,10 @@ func TestJoin(t *testing.T) {
 			got := templ.Join(tt.input...)
 			b := new(bytes.Buffer)
 			err := got.Render(context.Background(), b)
-			if err != tt.expectedErr {
-				t.Fatalf("failed to render component: %v", err)
+			if tt.expectedErr == nil {
+				require.NoError(t, err)
+			} else {
+				require.Same(t, tt.expectedErr, err)
 			}
 			if diff := cmp.Diff(tt.expectedOutput, b.String()); diff != "" {
 				t.Error(diff)

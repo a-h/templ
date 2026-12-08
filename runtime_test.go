@@ -14,6 +14,8 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestCSSID(t *testing.T) {
@@ -23,9 +25,7 @@ func TestCSSID(t *testing.T) {
 		css := "background-color:white;"
 		actual := len(templ.CSSID(name, css))
 		expected := len(name) + 1 + 8
-		if expected != actual {
-			t.Errorf("expected length %d, got %d", expected, actual)
-		}
+		assert.Equal(t, expected, actual, "class ID length")
 	})
 	t.Run("known hash collisions are avoided", func(t *testing.T) {
 		name := "classA"
@@ -34,9 +34,7 @@ func TestCSSID(t *testing.T) {
 		css2 := "grid-column:13;grid-row:6;" // After hash: f781f18b
 		id1 := templ.CSSID(name, css1)
 		id2 := templ.CSSID(name, css2)
-		if id1 == id2 {
-			t.Errorf("hash collision: %s == %s", id1, id2)
-		}
+		assert.NotEqual(t, id1, id2, "hash collision")
 	})
 }
 
@@ -86,9 +84,8 @@ func TestCSSHandler(t *testing.T) {
 
 func TestCSSMiddleware(t *testing.T) {
 	pageHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if _, err := io.WriteString(w, "Hello, World!"); err != nil {
-			t.Fatalf("failed to write string: %v", err)
-		}
+		_, err := io.WriteString(w, "Hello, World!")
+		require.NoError(t, err)
 	})
 	c1 := templ.ComponentCSSClass{
 		ID:    "c1",
@@ -251,16 +248,12 @@ func TestRenderCSS(t *testing.T) {
 			// Render twice, reusing the same context so that there's a memory of which classes have been rendered.
 			ctx = templ.InitializeContext(ctx)
 			err := templ.RenderCSSItems(ctx, b, tt.toIgnore...)
-			if err != nil {
-				t.Fatalf("failed to render initial CSS: %v", err)
-			}
+			require.NoError(t, err, "initial CSS")
 
 			// Now render again to check that only the expected classes were rendered.
 			b.Reset()
 			err = templ.RenderCSSItems(ctx, b, tt.toRender...)
-			if err != nil {
-				t.Fatalf("failed to render CSS: %v", err)
-			}
+			require.NoError(t, err)
 
 			if diff := cmp.Diff(tt.expected, b.String()); diff != "" {
 				t.Error(diff)
@@ -277,15 +270,11 @@ func TestRenderCSSItemsWithNonce(t *testing.T) {
 		Class: ".c1{color:red}",
 	}
 	err := templ.RenderCSSItems(ctx, b, c)
-	if err != nil {
-		t.Fatalf("failed to render CSS: %v", err)
-	}
+	require.NoError(t, err)
 	actual := b.String()
 	// Should include nonce attribute on <style> tag.
 	expected := `<style type="text/css" nonce="testnonce">.c1{color:red}</style>`
-	if actual != expected {
-		t.Errorf("expected %q, got %q", expected, actual)
-	}
+	assert.Equal(t, expected, actual)
 }
 
 func TestClassesFunction(t *testing.T) {
@@ -433,9 +422,7 @@ func TestClassesFunction(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			actual := templ.Classes(test.input...).String()
-			if actual != test.expected {
-				t.Errorf("expected %q, got %q", test.expected, actual)
-			}
+			assert.Equal(t, test.expected, actual)
 		})
 	}
 	t.Run("a single class name does not require allocations", func(t *testing.T) {
@@ -458,9 +445,7 @@ func TestClassesFunction(t *testing.T) {
 				t.Fatalf("unexpected error: %v", err)
 			}
 		})
-		if w.Len() != 0 {
-			t.Errorf("expected no output, got %q", w.String())
-		}
+		assert.Empty(t, w.String())
 		if actualAllocs > 0 {
 			t.Errorf("expected no allocs, got %v", actualAllocs)
 		}
@@ -483,28 +468,19 @@ func TestErrorWrapping(t *testing.T) {
 	}
 	wrappedErr := templ.Error{Err: baseErr, Line: 1, Col: 2}
 	t.Run("errors.Is() returns true for the base error", func(t *testing.T) {
-		if !errors.Is(wrappedErr, baseErr) {
-			t.Error("errors.Is() returned false for the base error")
-		}
+		assert.ErrorIs(t, wrappedErr, baseErr)
 	})
 	t.Run("errors.Is() returns false for a different error", func(t *testing.T) {
-		if errors.Is(wrappedErr, errors.New("different error")) {
-			t.Error("errors.Is() returned true for a different error")
-		}
+		assert.NotErrorIs(t, wrappedErr, errors.New("different error"))
 	})
 	t.Run("errors.As() returns true for the base error", func(t *testing.T) {
 		var err baseError
-		if !errors.As(wrappedErr, &err) {
-			t.Error("errors.As() returned false for the base error")
-		}
-		if err.Value != 1 {
-			t.Errorf("errors.As() returned a different value: %v", err.Value)
-		}
+		assert.ErrorAs(t, wrappedErr, &err)
+		assert.Equal(t, 1, err.Value)
 	})
 	t.Run("errors.As() returns false for a different error", func(t *testing.T) {
-		if _, ok := errors.AsType[nonMatchedError](wrappedErr); ok {
-			t.Error("errors.As() returned true for a different error")
-		}
+		_, ok := errors.AsType[nonMatchedError](wrappedErr)
+		assert.False(t, ok)
 	})
 }
 
@@ -539,14 +515,10 @@ func TestRawComponent(t *testing.T) {
 			if tt.expectedErr != nil {
 				expected := tt.expectedErr.Error()
 				actual := fmt.Sprintf("%v", err)
-				if actual != expected {
-					t.Errorf("expected error %q, got %q", expected, actual)
-				}
+				assert.Equal(t, expected, actual)
 				return
 			}
-			if err != nil {
-				t.Fatalf("failed to render content: %v", err)
-			}
+			require.NoError(t, err)
 			if diff := cmp.Diff(tt.expected, b.String()); diff != "" {
 				t.Error(diff)
 			}
@@ -571,9 +543,7 @@ func TestGoHTMLComponents(t *testing.T) {
 	t.Run("Go templates can be rendered as templ components", func(t *testing.T) {
 		b := new(bytes.Buffer)
 		err := templ.FromGoHTML(goTemplate, "Test &").Render(context.Background(), b)
-		if err != nil {
-			t.Fatalf("failed to render content: %v", err)
-		}
+		require.NoError(t, err)
 		if diff := cmp.Diff("<div>Test &amp;</div>", b.String()); diff != "" {
 			t.Error(diff)
 		}
@@ -585,12 +555,8 @@ func TestGoHTMLComponents(t *testing.T) {
 			return err
 		})
 		h, err := templ.ToGoHTML(context.Background(), c)
-		if err != nil {
-			t.Fatalf("failed to convert to Go HTML: %v", err)
-		}
-		if err = goTemplate.Execute(b, h); err != nil {
-			t.Fatalf("failed to render content: %v", err)
-		}
+		require.NoError(t, err)
+		require.NoError(t, goTemplate.Execute(b, h))
 		if diff := cmp.Diff("<div><div>Unsanitized &</div></div>", b.String()); diff != "" {
 			t.Error(diff)
 		}
@@ -601,12 +567,7 @@ func TestGoHTMLComponents(t *testing.T) {
 			return expectedErr
 		})
 		_, err := templ.ToGoHTML(context.Background(), c)
-		if err == nil {
-			t.Fatalf("expected error, got nil")
-		}
-		if err != expectedErr {
-			t.Fatalf("expected error %q, got %q", expectedErr, err)
-		}
+		require.Same(t, expectedErr, err)
 	})
 	t.Run("FromGoHTML does not require allocations", func(t *testing.T) {
 		actualAllocs := testing.AllocsPerRun(4, func() {
@@ -644,17 +605,13 @@ func TestNonce(t *testing.T) {
 	ctx := context.Background()
 	t.Run("returns empty string if not set", func(t *testing.T) {
 		actual := templ.GetNonce(ctx)
-		if actual != "" {
-			t.Errorf("expected empty string got %q", actual)
-		}
+		assert.Empty(t, actual)
 	})
 	t.Run("returns value if one has been set", func(t *testing.T) {
 		expected := "abc123"
 		ctx := templ.WithNonce(context.Background(), expected)
 		actual := templ.GetNonce(ctx)
-		if actual != expected {
-			t.Errorf("expected %q got %q", expected, actual)
-		}
+		assert.Equal(t, expected, actual)
 	})
 }
 
@@ -688,13 +645,9 @@ func TestGetChildren(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			children := templ.GetChildren(tt.ctx)
-			if children == nil {
-				t.Fatal("expected a non-nil component")
-			}
+			require.True(t, children != nil)
 			var w bytes.Buffer
-			if err := children.Render(tt.ctx, &w); err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			require.NoError(t, children.Render(tt.ctx, &w))
 			if diff := cmp.Diff(tt.expected, w.String()); diff != "" {
 				t.Error(diff)
 			}
@@ -740,21 +693,15 @@ func TestJoinStringErrs(t *testing.T) {
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
 				actual, err := tt.actual()
-				if err != nil {
-					t.Fatalf("unexpected error: %v", err)
-				}
-				if actual != tt.expected {
-					t.Errorf("expected %q, got %q", tt.expected, actual)
-				}
+				require.NoError(t, err)
+				assert.Equal(t, tt.expected, actual)
 			})
 		}
 	})
 	t.Run("errors are joined", func(t *testing.T) {
 		expectedErr := errors.New("test error")
 		_, err := templ.JoinStringErrs("a", nil, expectedErr)
-		if !errors.Is(err, expectedErr) {
-			t.Errorf("expected %v, got %v", expectedErr, err)
-		}
+		assert.ErrorIs(t, err, expectedErr)
 	})
 	t.Run("strings do not require allocations", func(t *testing.T) {
 		s := strings.Clone("a <b>")

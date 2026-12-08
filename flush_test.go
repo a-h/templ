@@ -6,6 +6,8 @@ import (
 	"io"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 type flushableErrorWriter struct {
@@ -68,12 +70,7 @@ func TestFlush(t *testing.T) {
 		ctx := WithChildren(context.Background(), child)
 
 		err := Flush().Render(ctx, sb)
-		if err == nil {
-			t.Fatalf("expected an error, got nil")
-		}
-		if err != expectedErr {
-			t.Fatalf("expected error to be %v, got %v", expectedErr, err)
-		}
+		require.Same(t, expectedErr, err)
 	})
 	t.Run("can render to a flushable error writer", func(t *testing.T) {
 		child := ComponentFunc(func(ctx context.Context, w io.Writer) error {
@@ -85,16 +82,8 @@ func TestFlush(t *testing.T) {
 		ctx := WithChildren(context.Background(), child)
 
 		// Render the FlushComponent to the buffer
-		if err := Flush().Render(ctx, b); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-
-		if len(b.flushedSections) != 1 {
-			t.Fatalf("expected 1 flushed section, got %d", len(b.flushedSections))
-		}
-		if b.flushedSections[0] != "hello" {
-			t.Fatalf("expected flushed section to be 'hello', got %q", b.flushedSections[0])
-		}
+		require.NoError(t, Flush().Render(ctx, b))
+		require.Equal(t, []string{"hello"}, b.flushedSections)
 	})
 	t.Run("can render to a flushable writer", func(t *testing.T) {
 		child := ComponentFunc(func(ctx context.Context, w io.Writer) error {
@@ -106,21 +95,11 @@ func TestFlush(t *testing.T) {
 		ctx := WithChildren(context.Background(), child)
 
 		// Render the FlushComponent to the buffer
-		if err := Flush().Render(ctx, b); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-
-		if len(b.flushedSections) != 1 {
-			t.Fatalf("expected 1 flushed section, got %d", len(b.flushedSections))
-		}
-		if b.flushedSections[0] != "hello" {
-			t.Fatalf("expected flushed section to be 'hello', got %q", b.flushedSections[0])
-		}
+		require.NoError(t, Flush().Render(ctx, b))
+		require.Equal(t, []string{"hello"}, b.flushedSections)
 	})
 	t.Run("non-flushable streams are a no-op", func(t *testing.T) {
 		sb := new(strings.Builder)
-		if err := Flush().Render(context.Background(), sb); err != nil {
-			t.Fatalf("expected no error, got %v", err)
-		}
+		require.NoError(t, Flush().Render(context.Background(), sb))
 	})
 }

@@ -8,6 +8,8 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestFragment_ClearsChildrenBeforeRendering(t *testing.T) {
@@ -63,9 +65,7 @@ func TestFragment_ClearsChildrenBeforeRendering(t *testing.T) {
 
 	t.Run("components without children block render empty children", func(t *testing.T) {
 		w := new(bytes.Buffer)
-		if err := page.Render(context.Background(), w); err != nil {
-			t.Fatalf("failed to render: %v", err)
-		}
+		require.NoError(t, page.Render(context.Background(), w))
 		expected := `<main><div class="wrapper"></div><p>actual content</p></main>`
 		if diff := cmp.Diff(expected, w.String()); diff != "" {
 			t.Error(diff)
@@ -86,13 +86,9 @@ func TestFragment(t *testing.T) {
 	})
 	t.Run("can render without a HTTP handler", func(t *testing.T) {
 		w := new(bytes.Buffer)
-		if err := templ.RenderFragments(context.Background(), w, fragmentPage, "fragment"); err != nil {
-			t.Fatalf("failed to render: %v", err)
-		}
+		require.NoError(t, templ.RenderFragments(context.Background(), w, fragmentPage, "fragment"))
 
 		// Note that the fragment should have been written to the output.
-		if w.String() != "fragment_contents" {
-			t.Errorf("expected output 'fragment_contents', got '%s'", w.String())
-		}
+		assert.Equal(t, "fragment_contents", w.String())
 	})
 }

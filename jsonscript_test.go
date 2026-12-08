@@ -7,6 +7,7 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/require"
 )
 
 func TestJSONScriptElement(t *testing.T) {
@@ -47,9 +48,7 @@ func TestJSONScriptElement(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			w := new(bytes.Buffer)
-			if err := tt.e.Render(tt.ctx, w); err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			require.NoError(t, tt.e.Render(tt.ctx, w))
 			if diff := cmp.Diff(tt.expected, w.String()); diff != "" {
 				t.Fatalf("unexpected output (-want +got):\n%s", diff)
 			}

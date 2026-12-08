@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/a-h/templ"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestConcurrentContextThreadSafety(t *testing.T) {
@@ -65,9 +67,7 @@ func TestConcurrentContextThreadSafety(t *testing.T) {
 
 			wg.Wait()
 
-			if err := errors.Join(errs...); err != nil {
-				t.Errorf("concurrent render failed: %v", err)
-			}
+			assert.NoError(t, errors.Join(errs...))
 		})
 	}
 }
@@ -98,9 +98,7 @@ func TestConcurrentDeduplication(t *testing.T) {
 
 		wg.Wait()
 
-		if err := errors.Join(errs...); err != nil {
-			t.Fatalf("concurrent render failed: %v", err)
-		}
+		require.NoError(t, errors.Join(errs...))
 
 		// Exactly one goroutine should have rendered the script.
 		var renderedCount int
@@ -110,9 +108,7 @@ func TestConcurrentDeduplication(t *testing.T) {
 			}
 		}
 
-		if renderedCount != 1 {
-			t.Errorf("expected exactly 1 goroutine to render script, got %d", renderedCount)
-		}
+		assert.Equal(t, 1, renderedCount)
 	})
 
 	t.Run("CSS classes are deduplicated across concurrent renders", func(t *testing.T) {
@@ -140,9 +136,7 @@ func TestConcurrentDeduplication(t *testing.T) {
 
 		wg.Wait()
 
-		if err := errors.Join(errs...); err != nil {
-			t.Fatalf("concurrent render failed: %v", err)
-		}
+		require.NoError(t, errors.Join(errs...))
 
 		// Exactly one goroutine should have rendered the CSS.
 		var renderedCount int
@@ -152,9 +146,7 @@ func TestConcurrentDeduplication(t *testing.T) {
 			}
 		}
 
-		if renderedCount != 1 {
-			t.Errorf("expected exactly 1 goroutine to render CSS, got %d", renderedCount)
-		}
+		assert.Equal(t, 1, renderedCount)
 	})
 
 	t.Run("Once handles are deduplicated across concurrent renders", func(t *testing.T) {
@@ -181,9 +173,7 @@ func TestConcurrentDeduplication(t *testing.T) {
 
 		wg.Wait()
 
-		if err := errors.Join(errs...); err != nil {
-			t.Fatalf("concurrent render failed: %v", err)
-		}
+		require.NoError(t, errors.Join(errs...))
 
 		// Exactly one goroutine should have rendered the content.
 		var renderedCount int
@@ -193,9 +183,7 @@ func TestConcurrentDeduplication(t *testing.T) {
 			}
 		}
 
-		if renderedCount != 1 {
-			t.Errorf("expected exactly 1 goroutine to render Once content, got %d", renderedCount)
-		}
+		assert.Equal(t, 1, renderedCount)
 	})
 }
 
@@ -209,22 +197,14 @@ func TestSequentialDeduplication(t *testing.T) {
 		}
 
 		var buf bytes.Buffer
-		if err := templ.RenderScriptItems(ctx, &buf, script); err != nil {
-			t.Fatalf("first render failed: %v", err)
-		}
+		require.NoError(t, templ.RenderScriptItems(ctx, &buf, script), "first render")
 
-		if !strings.Contains(buf.String(), script.Function) {
-			t.Errorf("first render should output script")
-		}
+		assert.Contains(t, buf.String(), script.Function, "first render")
 
 		buf.Reset()
-		if err := templ.RenderScriptItems(ctx, &buf, script); err != nil {
-			t.Fatalf("second render failed: %v", err)
-		}
+		require.NoError(t, templ.RenderScriptItems(ctx, &buf, script), "second render")
 
-		if buf.String() != "" {
-			t.Errorf("second render should not output script, got: %q", buf.String())
-		}
+		assert.Empty(t, buf.String(), "second render")
 	})
 
 	t.Run("nonce is preserved in context", func(t *testing.T) {
@@ -232,8 +212,6 @@ func TestSequentialDeduplication(t *testing.T) {
 		ctx := templ.WithNonce(context.Background(), expectedNonce)
 
 		actualNonce := templ.GetNonce(ctx)
-		if actualNonce != expectedNonce {
-			t.Errorf("expected nonce %q, got %q", expectedNonce, actualNonce)
-		}
+		assert.Equal(t, expectedNonce, actualNonce)
 	})
 }

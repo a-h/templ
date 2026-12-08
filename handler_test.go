@@ -10,19 +10,19 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestHandler(t *testing.T) {
 	hello := templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
-		if _, err := io.WriteString(w, "Hello"); err != nil {
-			t.Fatalf("failed to write string: %v", err)
-		}
+		_, err := io.WriteString(w, "Hello")
+		require.NoError(t, err)
 		return nil
 	})
 	errorComponent := templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
-		if _, err := io.WriteString(w, "Hello"); err != nil {
-			t.Fatalf("failed to write string: %v", err)
-		}
+		_, err := io.WriteString(w, "Hello")
+		require.NoError(t, err)
 		return errors.New("handler error")
 	})
 	fragmentPage := templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
@@ -98,9 +98,8 @@ func TestHandler(t *testing.T) {
 				// log.Printf("template render error for %v %v: %v", r.Method, r.URL.String(), err)
 				return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					w.WriteHeader(http.StatusBadRequest)
-					if _, err := io.WriteString(w, "custom body"); err != nil {
-						t.Fatalf("failed to write string: %v", err)
-					}
+					_, err := io.WriteString(w, "custom body")
+					require.NoError(t, err)
 				})
 			})),
 			expectedStatus:   http.StatusBadRequest,
@@ -141,16 +140,10 @@ func TestHandler(t *testing.T) {
 			w := httptest.NewRecorder()
 			r := httptest.NewRequest("GET", "/test", nil)
 			tt.input.ServeHTTP(w, r)
-			if got := w.Result().StatusCode; tt.expectedStatus != got {
-				t.Errorf("expected status %d, got %d", tt.expectedStatus, got)
-			}
-			if mimeType := w.Result().Header.Get("Content-Type"); tt.expectedMIMEType != mimeType {
-				t.Errorf("expected content-type %s, got %s", tt.expectedMIMEType, mimeType)
-			}
+			assert.Equal(t, tt.expectedStatus, w.Result().StatusCode)
+			assert.Equal(t, tt.expectedMIMEType, w.Result().Header.Get("Content-Type"))
 			body, err := io.ReadAll(w.Result().Body)
-			if err != nil {
-				t.Errorf("failed to read body: %v", err)
-			}
+			assert.NoError(t, err)
 			if diff := cmp.Diff(tt.expectedBody, string(body)); diff != "" {
 				t.Error(diff)
 			}
@@ -184,17 +177,10 @@ func TestHandler(t *testing.T) {
 		})
 
 		templ.Handler(component, templ.WithStatus(http.StatusCreated), templ.WithStreaming()).ServeHTTP(w, r)
-		if got := w.Result().StatusCode; http.StatusCreated != got {
-			t.Errorf("expected status %d, got %d", http.StatusCreated, got)
-		}
-		expectedMIMEType := "text/html; charset=utf-8"
-		if mimeType := w.Result().Header.Get("Content-Type"); mimeType != expectedMIMEType {
-			t.Errorf("expected content-type %s, got %s", expectedMIMEType, mimeType)
-		}
+		assert.Equal(t, http.StatusCreated, w.Result().StatusCode)
+		assert.Equal(t, "text/html; charset=utf-8", w.Result().Header.Get("Content-Type"))
 		body, err := io.ReadAll(w.Result().Body)
-		if err != nil {
-			t.Errorf("failed to read body: %v", err)
-		}
+		assert.NoError(t, err)
 		if diff := cmp.Diff("Part 1\nPart 2", string(body)); diff != "" {
 			t.Error(diff)
 		}
@@ -214,17 +200,14 @@ func TestHandler(t *testing.T) {
 
 		var errorHandlerCalled bool
 		errorHandler := func(r *http.Request, err error) http.Handler {
-			if expectedErr != err {
-				t.Errorf("expected error %v, got %v", expectedErr, err)
-			}
+			assert.Same(t, expectedErr, err)
 			errorHandlerCalled = true
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				// This will be ignored, because the header has already been written.
 				w.WriteHeader(http.StatusBadRequest)
 				// This will be written, but will be appended to the written body.
-				if _, err := io.WriteString(w, "Error message"); err != nil {
-					t.Errorf("failed to write error message: %v", err)
-				}
+				_, err := io.WriteString(w, "Error message")
+				assert.NoError(t, err)
 			})
 		}
 
@@ -235,22 +218,16 @@ func TestHandler(t *testing.T) {
 		)
 		h.ServeHTTP(w, r)
 
-		if !errorHandlerCalled {
-			t.Error("expected error handler to be called")
-		}
+		assert.True(t, errorHandlerCalled)
 		// Expect the status code to be 201, not 400, because in streaming mode,
 		// we have to write the header before we can call the error handler.
-		if actualResponseCode := w.Result().StatusCode; http.StatusCreated != actualResponseCode {
-			t.Errorf("expected status %d, got %d", http.StatusCreated, actualResponseCode)
-		}
+		assert.Equal(t, http.StatusCreated, w.Result().StatusCode)
 		// Expect the body to be "BodyError message", not just "Error message" because
 		// in streaming mode, we've already written part of the body to the response, unlike in
 		// standard mode where the body is written to a buffer before the response is written,
 		// ensuring that partial responses are not sent.
 		actualBody, err := io.ReadAll(w.Result().Body)
-		if err != nil {
-			t.Errorf("failed to read body: %v", err)
-		}
+		assert.NoError(t, err)
 		if diff := cmp.Diff("BodyError message", string(actualBody)); diff != "" {
 			t.Error(diff)
 		}
