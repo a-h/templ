@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 var ifTests = []testInput{
@@ -646,9 +648,7 @@ func TestSliceArgs(t *testing.T) {
 		for i, suffix := range suffixes {
 			t.Run(fmt.Sprintf("%s_%d", test.name, i), func(t *testing.T) {
 				expr, err := SliceArgs([]byte(test.input + suffix))
-				if err != nil {
-					t.Errorf("failed to parse slice args: %v", err)
-				}
+				assert.NoError(t, err, "failed to parse slice args")
 				if diff := cmp.Diff(test.input, expr); diff != "" {
 					t.Error(diff)
 				}
@@ -786,9 +786,7 @@ func TestFunc(t *testing.T) {
 		for i, suffix := range suffixes {
 			t.Run(fmt.Sprintf("%s_%d", test.name, i), func(t *testing.T) {
 				name, expr, err := Func([]byte(test.input + suffix))
-				if err != nil {
-					t.Errorf("failed to parse slice args: %v", err)
-				}
+				assert.NoError(t, err, "failed to parse slice args")
 				if diff := cmp.Diff(test.input, expr); diff != "" {
 					t.Error(diff)
 				}
@@ -812,14 +810,10 @@ func run(test testInput, prefix, suffix string, e extractor) func(t *testing.T) 
 	return func(t *testing.T) {
 		src := prefix + test.input + suffix
 		start, end, err := e([]byte(src))
-		if test.expectedErr == nil && err != nil {
-			t.Fatalf("expected nil error got error type %T: %v", err, err)
-		}
-		if test.expectedErr != nil && err == nil {
-			t.Fatalf("expected err %q, got %v", test.expectedErr.Error(), err)
-		}
-		if test.expectedErr != nil && err != nil && test.expectedErr.Error() != err.Error() {
-			t.Fatalf("expected err %q, got %q", test.expectedErr.Error(), err.Error())
+		if test.expectedErr == nil {
+			require.NoError(t, err)
+		} else {
+			require.EqualError(t, err, test.expectedErr.Error())
 		}
 		actual := src[start:end]
 		if diff := cmp.Diff(test.input, actual); diff != "" {
@@ -848,9 +842,7 @@ func TestFindTerminatingToken(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, offset, err := findTerminatingToken(containerPrefix, []byte(tt.header+"{\n\t<p>{ v }</p>\n}\n<div>"), token.LBRACE, "{}\n}")
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			require.NoError(t, err)
 			if diff := cmp.Diff(len(tt.header), offset); diff != "" {
 				t.Error(diff)
 			}
@@ -870,9 +862,7 @@ func TestFindTerminatingTokenReturnsErrorWhenHeaderIsInvalid(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, _, err := findTerminatingToken(containerPrefix, []byte(tt.content), token.LBRACE, "{}\n}")
-			if err == nil {
-				t.Fatal("expected an error, got nil")
-			}
+			require.Error(t, err)
 		})
 	}
 }
@@ -890,9 +880,7 @@ func TestFindTerminatingTokenFindsClosingBrace(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, offset, err := findTerminatingToken("package main\nvar templ_args = []any{", []byte(tt.args+"}</p>\n}\n<div>"), token.RBRACE, "}")
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			require.NoError(t, err)
 			if diff := cmp.Diff(len(tt.args), offset); diff != "" {
 				t.Error(diff)
 			}

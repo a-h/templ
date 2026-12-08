@@ -5,6 +5,7 @@ import (
 
 	"github.com/a-h/parse"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/require"
 )
 
 func TestExpressionCSSPropertyParser(t *testing.T) {
@@ -74,12 +75,8 @@ func TestExpressionCSSPropertyParser(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			input := parse.NewInput([]byte(tt.input + "\n"))
 			result, ok, err := expressionCSSPropertyParser.Parse(input)
-			if err != nil {
-				t.Fatalf("parser error: %v", err)
-			}
-			if !ok {
-				t.Fatalf("failed to parse at %d", input.Index())
-			}
+			require.NoError(t, err)
+			require.Truef(t, ok, "failed to parse at %d", input.Index())
 			if diff := cmp.Diff(tt.expected, result); diff != "" {
 				t.Error(diff)
 			}
@@ -114,12 +111,8 @@ func TestConstantCSSPropertyParser(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			input := parse.NewInput([]byte(tt.input + "\n"))
 			result, ok, err := constantCSSPropertyParser.Parse(input)
-			if err != nil {
-				t.Fatalf("parser error: %v", err)
-			}
-			if !ok {
-				t.Fatalf("failed to parse at %d", input.Index())
-			}
+			require.NoError(t, err)
+			require.Truef(t, ok, "failed to parse at %d", input.Index())
 			if diff := cmp.Diff(tt.expected, result); diff != "" {
 				t.Error(diff)
 			}
@@ -336,12 +329,8 @@ background-color: { prop };
 		t.Run(tt.name, func(t *testing.T) {
 			input := parse.NewInput([]byte(tt.input))
 			result, ok, err := cssParser.Parse(input)
-			if err != nil {
-				t.Fatalf("parser error: %v", err)
-			}
-			if !ok {
-				t.Fatalf("failed to parse at %d", input.Index())
-			}
+			require.NoError(t, err)
+			require.Truef(t, ok, "failed to parse at %d", input.Index())
 			if diff := cmp.Diff(tt.expected, result); diff != "" {
 				t.Error(diff)
 			}

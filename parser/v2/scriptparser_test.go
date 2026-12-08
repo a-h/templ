@@ -12,46 +12,32 @@ import (
 	"github.com/a-h/parse"
 	"github.com/a-h/templ/runtime"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"golang.org/x/tools/txtar"
 )
 
 func TestScriptElementParserPlain(t *testing.T) {
 	files, _ := filepath.Glob("scriptparsertestdata/*.txt")
-	if len(files) == 0 {
-		t.Errorf("no test files found")
-	}
+	assert.NotEmpty(t, files, "no test files found")
 	for _, file := range files {
 		t.Run(filepath.Base(file), func(t *testing.T) {
 			a, err := txtar.ParseFile(file)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(a.Files) != 2 {
-				t.Fatalf("expected 2 files, got %d", len(a.Files))
-			}
+			require.NoError(t, err)
+			require.Len(t, a.Files, 2)
 
 			input := parse.NewInput([]byte(clean(a.Files[0].Data)))
 			result, ok, err := scriptElement.Parse(input)
-			if err != nil {
-				t.Fatalf("parser error: %v", err)
-			}
-			if !ok {
-				t.Fatalf("failed to parse at %d", input.Index())
-			}
+			require.NoError(t, err)
+			require.Truef(t, ok, "failed to parse at %d", input.Index())
 
 			se, isScriptElement := result.(*ScriptElement)
-			if !isScriptElement {
-				t.Fatalf("expected ScriptElement, got %T", result)
-			}
+			require.Truef(t, isScriptElement, "expected ScriptElement, got %T", result)
 
 			var actual strings.Builder
 			for _, content := range se.Contents {
-				if content.GoCode != nil {
-					t.Fatalf("expected plain text, got GoCode")
-				}
-				if content.Value == nil {
-					t.Fatalf("expected plain text, got nil")
-				}
+				require.Nil(t, content.GoCode)
+				require.NotNil(t, content.Value)
 				actual.WriteString(*content.Value)
 			}
 
@@ -552,12 +538,8 @@ const result = call(1000 / 10, {{ data }}, 1000 / 10);
 			t.Parallel()
 			input := parse.NewInput([]byte(tt.input))
 			result, ok, err := scriptElement.Parse(input)
-			if err != nil {
-				t.Fatalf("parser error: %v", err)
-			}
-			if !ok {
-				t.Fatalf("failed to parse at %d", input.Index())
-			}
+			require.NoError(t, err)
+			require.Truef(t, ok, "failed to parse at %d", input.Index())
 			if diff := cmp.Diff(tt.expected, result); diff != "" {
 				t.Error(diff)
 			}
@@ -711,16 +693,10 @@ func TestScriptElementRendersGoExpressionsWithPositionAppropriateEscaping(t *tes
 			t.Parallel()
 			input := parse.NewInput([]byte(tt.input))
 			result, ok, err := scriptElement.Parse(input)
-			if err != nil {
-				t.Fatalf("parser error: %v", err)
-			}
-			if !ok {
-				t.Fatalf("failed to parse at %d", input.Index())
-			}
+			require.NoError(t, err)
+			require.Truef(t, ok, "failed to parse at %d", input.Index())
 			se, isScriptElement := result.(*ScriptElement)
-			if !isScriptElement {
-				t.Fatalf("expected ScriptElement, got %T", result)
-			}
+			require.Truef(t, isScriptElement, "expected ScriptElement, got %T", result)
 			var actual strings.Builder
 			for _, c := range se.Contents {
 				if c.Value != nil {
@@ -728,9 +704,7 @@ func TestScriptElementRendersGoExpressionsWithPositionAppropriateEscaping(t *tes
 					continue
 				}
 				escaped, err := scriptContentsContextEscape(c.Context, value)
-				if err != nil {
-					t.Fatalf("unexpected error escaping value: %v", err)
-				}
+				require.NoError(t, err, "escaping value")
 				actual.WriteString(escaped)
 			}
 			if diff := cmp.Diff(tt.expected, actual.String()); diff != "" {
@@ -769,9 +743,7 @@ func clean(b []byte) string {
 
 func TestEveryJSTokenizerContextHasAScriptContentsContext(t *testing.T) {
 	for c := jstokenizer.ContextCode; c <= jstokenizer.ContextRegexpStart; c++ {
-		if _, ok := jsTokenizerContextToScriptContentsContext[c]; !ok {
-			t.Errorf("jstokenizer context %d has no script contents context, so values in it would be JSON encoded", c)
-		}
+		assert.Containsf(t, jsTokenizerContextToScriptContentsContext, c, "jstokenizer context %d would otherwise be JSON encoded", c)
 	}
 }
 
@@ -910,12 +882,8 @@ func TestScriptElementParserAcceptsHTMLComments(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, ok, err := scriptElement.Parse(parse.NewInput([]byte(tt.input)))
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if !ok {
-				t.Fatal("expected the script element to be parsed")
-			}
+			require.NoError(t, err)
+			require.True(t, ok)
 		})
 	}
 }

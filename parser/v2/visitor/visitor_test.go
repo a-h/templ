@@ -7,6 +7,7 @@ import (
 	"github.com/a-h/templ/parser/v2"
 	"github.com/a-h/templ/parser/v2/visitor"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/require"
 )
 
 func assetRewriter(rewrite func(path string) string) parser.Visitor {
@@ -90,20 +91,14 @@ templ index(res *hn.SearchResponse) {
 }
 `
 	templateFile, err := parser.ParseString(input)
-	if err != nil {
-		t.Fatalf("parser error: %v", err)
-	}
+	require.NoError(t, err)
 	rewriter := assetRewriter(func(assetPath string) string {
 		return "http://somecdn.com/" + assetPath
 	})
-	if err := templateFile.Visit(rewriter); err != nil {
-		t.Fatalf("error visiting template file: %v", err)
-	}
+	require.NoError(t, templateFile.Visit(rewriter))
 
 	var actual bytes.Buffer
-	if err := templateFile.Write(&actual); err != nil {
-		t.Fatalf("error writing template file: %v", err)
-	}
+	require.NoError(t, templateFile.Write(&actual))
 	expected := `package view
 
 templ indexStyles() {

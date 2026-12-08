@@ -5,6 +5,7 @@ import (
 
 	"github.com/a-h/parse"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/require"
 )
 
 func TestTextParser(t *testing.T) {
@@ -144,12 +145,8 @@ func TestTextParser(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			input := parse.NewInput([]byte(tt.input))
 			actual, ok, err := textParser.Parse(input)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if !ok {
-				t.Fatalf("unexpected failure for input %q", tt.input)
-			}
+			require.NoError(t, err)
+			require.Truef(t, ok, "unexpected failure for input %q", tt.input)
 			if diff := cmp.Diff(tt.expected, actual); diff != "" {
 				t.Error(diff)
 			}

@@ -5,6 +5,8 @@ import (
 
 	"github.com/a-h/parse"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestChildrenExpressionParser(t *testing.T) {
@@ -48,12 +50,8 @@ func TestChildrenExpressionParser(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			input := parse.NewInput([]byte(tt.input))
 			result, ok, err := childrenExpression.Parse(input)
-			if err != nil {
-				t.Fatalf("parser error: %v", err)
-			}
-			if !ok {
-				t.Errorf("failed to parse at %d", input.Index())
-			}
+			require.NoError(t, err)
+			assert.Truef(t, ok, "failed to parse at %d", input.Index())
 			if diff := cmp.Diff(tt.expected, result); diff != "" {
 				t.Error(diff)
 			}

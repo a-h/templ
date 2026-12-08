@@ -5,6 +5,7 @@ import (
 
 	"github.com/a-h/parse"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/require"
 )
 
 func TestForExpressionParser(t *testing.T) {
@@ -326,12 +327,8 @@ func TestForExpressionParser(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			input := parse.NewInput([]byte(tt.input))
 			actual, matched, err := forExpression.Parse(input)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if !matched {
-				t.Fatalf("unexpected failure for input %q", tt.input)
-			}
+			require.NoError(t, err)
+			require.Truef(t, matched, "unexpected failure for input %q", tt.input)
 			if diff := cmp.Diff(tt.expected, actual); diff != "" {
 				t.Error(diff)
 			}
@@ -353,12 +350,8 @@ func TestForExpressionParserNegatives(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			input := parse.NewInput([]byte(tt.input))
 			_, matched, err := forExpression.Parse(input)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if matched {
-				t.Fatal("unexpected success")
-			}
+			require.NoError(t, err)
+			require.False(t, matched)
 		})
 	}
 }
@@ -433,12 +426,8 @@ func TestForExpressionParserIncomplete(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			input := parse.NewInput([]byte(tt.input))
 			_, matched, err := forExpression.Parse(input)
-			if err == nil {
-				t.Fatal("partial for should not be parsed successfully, but got nil")
-			}
-			if !matched {
-				t.Fatal("expected to be detected as a for loop, but wasn't")
-			}
+			require.Error(t, err)
+			require.True(t, matched)
 		})
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/require"
 )
 
 func TestDiagnose(t *testing.T) {
@@ -262,13 +263,9 @@ templ template () {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			tf, err := ParseString(tt.template)
-			if err != nil {
-				t.Fatalf("ParseTemplateFile() error = %v", err)
-			}
+			require.NoError(t, err)
 			got, err := Diagnose(tf)
-			if err != nil {
-				t.Fatalf("Diagnose() error = %v", err)
-			}
+			require.NoError(t, err)
 			if diff := cmp.Diff(tt.want, got); diff != "" {
 				t.Errorf("Diagnose() mismatch (-got +want):\n%s", diff)
 			}

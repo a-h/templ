@@ -5,6 +5,7 @@ import (
 
 	"github.com/a-h/parse"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/require"
 )
 
 func TestFallthroughParser(t *testing.T) {
@@ -39,12 +40,8 @@ func TestFallthroughParser(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			input := parse.NewInput([]byte(tt.input))
 			result, ok, err := fallthroughExpression.Parse(input)
-			if err != nil {
-				t.Fatalf("parser error: %v", err)
-			}
-			if !ok {
-				t.Fatalf("failed to parse at %d", input.Index())
-			}
+			require.NoError(t, err)
+			require.Truef(t, ok, "failed to parse at %d", input.Index())
 			if diff := cmp.Diff(tt.expected, result); diff != "" {
 				t.Error(diff)
 			}
@@ -80,9 +77,7 @@ func TestFallthroughParserErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			input := parse.NewInput([]byte(tt.input))
 			_, ok, err := fallthroughExpression.Parse(input)
-			if ok != tt.expectedOK {
-				t.Fatalf("expected ok to be %v, got %v", tt.expectedOK, ok)
-			}
+			require.Equal(t, tt.expectedOK, ok)
 			if diff := cmp.Diff(tt.expectedError, err); diff != "" {
 				t.Error(diff)
 			}

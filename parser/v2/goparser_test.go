@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestParseStringExtractsComplexTemplSignatures(t *testing.T) {
@@ -36,9 +39,7 @@ func TestParseStringExtractsComplexTemplSignatures(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			tf, err := ParseString(tt.src)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			require.NoError(t, err)
 			var found bool
 			for _, n := range tf.Nodes {
 				tmpl, ok := n.(*HTMLTemplate)
@@ -46,13 +47,9 @@ func TestParseStringExtractsComplexTemplSignatures(t *testing.T) {
 					continue
 				}
 				found = true
-				if tmpl.Expression.Value != tt.expectedExpr {
-					t.Errorf("got expression %q, expected %q", tmpl.Expression.Value, tt.expectedExpr)
-				}
+				assert.Equal(t, tt.expectedExpr, tmpl.Expression.Value)
 			}
-			if !found {
-				t.Fatal("expected an HTMLTemplate node, found none")
-			}
+			require.True(t, found, "expected an HTMLTemplate node")
 		})
 	}
 }

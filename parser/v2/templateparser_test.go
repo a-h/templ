@@ -5,6 +5,8 @@ import (
 
 	"github.com/a-h/parse"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestTemplateParser(t *testing.T) {
@@ -1391,9 +1393,7 @@ func TestTemplateParser(t *testing.T) {
 			case !tt.expectError && diff != "":
 				t.Error(diff)
 			}
-			if !matched {
-				t.Error("expected match, but got no match")
-			}
+			assert.True(t, matched)
 		})
 	}
 }
@@ -1472,12 +1472,8 @@ func TestTemplateParserErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			input := parse.NewInput([]byte(tt.input))
 			_, matched, err := template.Parse(input)
-			if err == nil {
-				t.Fatalf("expected error %q, got nil", tt.expected)
-			}
-			if !matched {
-				t.Error("expected match, because there is a partial template")
-			}
+			require.Errorf(t, err, "expected error %q", tt.expected)
+			assert.True(t, matched)
 			if diff := cmp.Diff(tt.expected, err.Error()); diff != "" {
 				t.Error(diff)
 			}

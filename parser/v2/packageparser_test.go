@@ -5,6 +5,8 @@ import (
 
 	"github.com/a-h/parse"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestPackageParserErrors(t *testing.T) {
@@ -42,9 +44,7 @@ func TestPackageParserErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			pi := parse.NewInput([]byte(tt.input))
 			_, ok, err := pkg.Parse(pi)
-			if ok {
-				t.Errorf("expected parsing to fail, but it succeeded")
-			}
+			assert.False(t, ok)
 			if diff := cmp.Diff(tt.expected, err); diff != "" {
 				t.Error(diff)
 			}
@@ -84,12 +84,8 @@ func TestPackageParser(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			input := parse.NewInput([]byte(tt.input))
 			actual, ok, err := pkg.Parse(input)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if !ok {
-				t.Fatalf("unexpected failure for input %q", tt.input)
-			}
+			require.NoError(t, err)
+			require.Truef(t, ok, "unexpected failure for input %q", tt.input)
 			if diff := cmp.Diff(tt.expected, actual); diff != "" {
 				t.Error(diff)
 			}

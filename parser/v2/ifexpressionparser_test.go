@@ -5,6 +5,7 @@ import (
 
 	"github.com/a-h/parse"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/require"
 )
 
 func TestIfExpression(t *testing.T) {
@@ -1105,12 +1106,8 @@ else {
 		t.Run(tt.name, func(t *testing.T) {
 			input := parse.NewInput([]byte(tt.input))
 			actual, matched, err := ifExpression.Parse(input)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if !matched {
-				t.Fatalf("unexpected failure for input %q", tt.input)
-			}
+			require.NoError(t, err)
+			require.Truef(t, matched, "unexpected failure for input %q", tt.input)
 			if diff := cmp.Diff(tt.expected, actual); diff != "" {
 				t.Error(diff)
 			}
@@ -1122,28 +1119,16 @@ func TestIncompleteIf(t *testing.T) {
 	t.Run("no opening brace", func(t *testing.T) {
 		input := parse.NewInput([]byte(`if a tree falls in the woods`))
 		_, _, err := ifExpression.Parse(input)
-		if err == nil {
-			t.Fatal("expected an error, got nil")
-		}
+		require.Error(t, err)
 		pe, isParseError := err.(parse.ParseError)
-		if !isParseError {
-			t.Fatalf("expected a parse error, got %T", err)
-		}
-		if pe.Msg != "if: "+unterminatedMissingCurly {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if pe.Pos.Line != 0 {
-			t.Fatalf("unexpected line: %d", pe.Pos.Line)
-		}
+		require.Truef(t, isParseError, "expected a parse error, got %T", err)
+		require.Equal(t, "if: "+unterminatedMissingCurly, pe.Msg)
+		require.Zero(t, pe.Pos.Line)
 	})
 	t.Run("capitalised If", func(t *testing.T) {
 		input := parse.NewInput([]byte(`If a tree falls in the woods`))
 		_, matched, err := ifExpression.Parse(input)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if matched {
-			t.Fatal("expected a non match")
-		}
+		require.NoError(t, err)
+		require.False(t, matched)
 	})
 }
