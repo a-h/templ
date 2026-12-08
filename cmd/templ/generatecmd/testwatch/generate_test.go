@@ -147,43 +147,48 @@ func TestCanAccessViaProxy(t *testing.T) {
 	}
 }
 
-type Event struct {
-	Type string
-	Data string
-}
+func openSSE(t *testing.T, url string) io.Reader {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	t.Cleanup(cancel)
 
-func readSSE(ctx context.Context, url string, sse chan<- Event) (err error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
-		return err
+		t.Fatal(err)
 	}
 	req.Header.Set("Cache-Control", "no-cache")
 	req.Header.Set("Accept", "text/event-stream")
 	req.Header.Set("Connection", "keep-alive")
 
-	client := &http.Client{}
-	resp, err := client.Do(req)
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return err
+		t.Fatalf("failed to open reload stream: %v", err)
 	}
+	t.Cleanup(func() { _ = resp.Body.Close() })
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("opening reload stream returned %s", resp.Status)
+	}
+	return resp.Body
+}
 
-	var e Event
-	scanner := bufio.NewScanner(resp.Body)
+func waitForReload(events io.Reader) error {
+	var data string
+	scanner := bufio.NewScanner(events)
 	for scanner.Scan() {
 		line := scanner.Text()
 		if line == "" {
-			sse <- e
-			e = Event{}
-			continue
-		}
-		if strings.HasPrefix(line, "event: ") {
-			e.Type = line[len("event: "):]
-		}
-		if strings.HasPrefix(line, "data: ") {
-			e.Data = line[len("data: "):]
+			if data == "reload" {
+				return nil
+			}
+			data = ""
+		} else if value, ok := strings.CutPrefix(line, "data: "); ok {
+			data = value
 		}
 	}
-	return scanner.Err()
+	if err := scanner.Err(); err != nil {
+		return err
+	}
+	return io.ErrUnexpectedEOF
 }
 
 func TestFileModificationsResultInSSEWithGzip(t *testing.T) {
@@ -194,14 +199,7 @@ func TestFileModificationsResultInSSEWithGzip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to setup test: %v", err)
 	}
-	defer teardown(t)
-
-	// Start the SSE check.
-	events := make(chan Event)
-	var eventsErr error
-	go func() {
-		eventsErr = readSSE(context.Background(), fmt.Sprintf("%s/_templ/reload/events", args.ProxyURL), events)
-	}()
+	t.Cleanup(func() { teardown(t) })
 
 	// Assert data is expected.
 	doc, err := getHTML(args.ProxyURL)
@@ -217,6 +215,7 @@ func TestFileModificationsResultInSSEWithGzip(t *testing.T) {
 	}
 
 	// Change file.
+	events := openSSE(t, args.ProxyURL+"/_templ/reload/events")
 	templFile := filepath.Join(args.AppDir, "templates.templ")
 	err = replaceInFile(templFile,
 		`<div data-testid="modification">Original</div>`,
@@ -225,27 +224,8 @@ func TestFileModificationsResultInSSEWithGzip(t *testing.T) {
 		t.Errorf("failed to replace text in file: %v", err)
 	}
 
-	// Give the filesystem watcher a few seconds.
-	var reloadCount int
-loop:
-	for {
-		select {
-		case event := <-events:
-			if event.Data == "reload" {
-				reloadCount++
-				break loop
-			}
-		case <-time.After(time.Second * 5):
-			break loop
-		}
-	}
-	if reloadCount == 0 {
-		t.Error("failed to receive SSE about update after 5 seconds")
-	}
-
-	// Check to see if there were any errors.
-	if eventsErr != nil {
-		t.Errorf("error reading events: %v", err)
+	if err := waitForReload(events); err != nil {
+		t.Errorf("failed to receive reload event: %v", err)
 	}
 
 	// See results in browser immediately.
@@ -270,14 +250,7 @@ func TestFileModificationsResultInSSE(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to setup test: %v", err)
 	}
-	defer teardown(t)
-
-	// Start the SSE check.
-	events := make(chan Event)
-	var eventsErr error
-	go func() {
-		eventsErr = readSSE(context.Background(), fmt.Sprintf("%s/_templ/reload/events", args.ProxyURL), events)
-	}()
+	t.Cleanup(func() { teardown(t) })
 
 	// Assert data is expected.
 	doc, err := getHTML(args.ProxyURL)
@@ -293,6 +266,7 @@ func TestFileModificationsResultInSSE(t *testing.T) {
 	}
 
 	// Change file.
+	events := openSSE(t, args.ProxyURL+"/_templ/reload/events")
 	templFile := filepath.Join(args.AppDir, "templates.templ")
 	err = replaceInFile(templFile,
 		`<div data-testid="modification">Original</div>`,
@@ -301,27 +275,8 @@ func TestFileModificationsResultInSSE(t *testing.T) {
 		t.Errorf("failed to replace text in file: %v", err)
 	}
 
-	// Give the filesystem watcher a few seconds.
-	var reloadCount int
-loop:
-	for {
-		select {
-		case event := <-events:
-			if event.Data == "reload" {
-				reloadCount++
-				break loop
-			}
-		case <-time.After(time.Second * 5):
-			break loop
-		}
-	}
-	if reloadCount == 0 {
-		t.Error("failed to receive SSE about update after 5 seconds")
-	}
-
-	// Check to see if there were any errors.
-	if eventsErr != nil {
-		t.Errorf("error reading events: %v", err)
+	if err := waitForReload(events); err != nil {
+		t.Errorf("failed to receive reload event: %v", err)
 	}
 
 	// See results in browser immediately.
