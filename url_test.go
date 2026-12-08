@@ -14,6 +14,9 @@ var urlTests = []urlTest{
 	{"//example.com", false},
 	{"/", false},
 	{"/index", false},
+	{"?q=is:open", false},
+	{"#step:2", false},
+	{"search?from=10:30", false},
 	{"http://example.com", false},
 	{"https://example.com", false},
 	{"mailto:test@example.com", false},
@@ -22,6 +25,7 @@ var urlTests = []urlTest{
 	{"ftps://example.com", false},
 	{"irc://example.com", true},
 	{"bitcoin://example.com", true},
+	{"javascript:alert(1)", true},
 }
 
 func testURL(t *testing.T, url string, expectSanitized bool) {
