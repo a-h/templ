@@ -25,8 +25,10 @@ func Recursive(
 	if err != nil {
 		return nil, err
 	}
+	ctx, cancel := context.WithCancel(ctx)
 	w = &RecursiveWatcher{
 		ctx:           ctx,
+		cancel:        cancel,
 		w:             fsnw,
 		WatchPattern:  watchPattern,
 		IgnorePattern: ignorePattern,
@@ -78,13 +80,14 @@ func WalkFiles(ctx context.Context, rootPath string, watchPattern, ignorePattern
 
 type RecursiveWatcher struct {
 	ctx           context.Context
+	cancel        context.CancelFunc
 	w             *fsnotify.Watcher
 	WatchPattern  *regexp.Regexp
 	IgnorePattern *regexp.Regexp
 	ShouldSkip    func(string) bool
 	Events        chan fsnotify.Event
 	Errors        chan error
-	timerMu       sync.Mutex
+	sendMu        sync.RWMutex
 	timers        map[timerKey]*time.Timer
 	loopComplete  sync.WaitGroup
 }
@@ -101,8 +104,14 @@ func timerKeyFromEvent(event fsnotify.Event) timerKey {
 	}
 }
 
+// Close stops the watcher and waits for sends to Events and Errors to finish.
 func (w *RecursiveWatcher) Close() error {
+	w.cancel()
 	w.loopComplete.Wait()
+
+	// A timer callback can still be running when Stop returns.
+	w.sendMu.Lock()
+	defer w.sendMu.Unlock()
 	for _, timer := range w.timers {
 		timer.Stop()
 	}
@@ -120,7 +129,7 @@ func (w *RecursiveWatcher) loop() {
 			}
 			if event.Has(fsnotify.Create) {
 				if err := w.Add(event.Name); err != nil {
-					w.Errors <- err
+					w.sendError(err)
 				}
 			}
 			// Only notify on templ related files.
@@ -132,19 +141,20 @@ func (w *RecursiveWatcher) loop() {
 				continue
 			}
 			tk := timerKeyFromEvent(event)
-			w.timerMu.Lock()
 			t, ok := w.timers[tk]
-			w.timerMu.Unlock()
 			if !ok {
 				t = time.AfterFunc(100*time.Millisecond, func() {
+					w.sendMu.RLock()
+					defer w.sendMu.RUnlock()
 					if w.ctx.Err() != nil {
 						return
 					}
-					w.Events <- event
+					select {
+					case w.Events <- event:
+					case <-w.ctx.Done():
+					}
 				})
-				w.timerMu.Lock()
 				w.timers[tk] = t
-				w.timerMu.Unlock()
 				continue
 			}
 			t.Reset(100 * time.Millisecond)
@@ -152,8 +162,15 @@ func (w *RecursiveWatcher) loop() {
 			if !ok {
 				return
 			}
-			w.Errors <- err
+			w.sendError(err)
 		}
+	}
+}
+
+func (w *RecursiveWatcher) sendError(err error) {
+	select {
+	case w.Errors <- err:
+	case <-w.ctx.Done():
 	}
 }
 

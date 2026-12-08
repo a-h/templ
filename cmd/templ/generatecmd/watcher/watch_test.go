@@ -205,3 +205,25 @@ func TestIgnorePatternTakesPrecedenceOverWatchPattern(t *testing.T) {
 		_ = rw.Close()
 	}
 }
+func TestCloseStopsWatching(t *testing.T) {
+	events := make(chan fsnotify.Event)
+	rw, err := Recursive(t.Context(), regexp.MustCompile(".*"), nil, nil, events, make(chan error))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rw.w.Events <- fsnotify.Event{Name: "test.templ", Op: fsnotify.Write}
+
+	closed := make(chan error, 1)
+	go func() {
+		closed <- rw.Close()
+	}()
+	select {
+	case err := <-closed:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("watcher did not close")
+	}
+	close(events)
+}
