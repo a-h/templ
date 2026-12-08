@@ -352,16 +352,16 @@ func (cmd *Generate) walkAndWatch(ctx context.Context, events chan fsnotify.Even
 		errs <- FatalError{Err: fmt.Errorf("failed to setup recursive watcher: %w", err)}
 		return
 	}
-	if err = rw.Add(cmd.Args.Path); err != nil {
-		cmd.Log.Error("Failed to add path to watcher", slog.Any("error", err))
-		errs <- FatalError{Err: fmt.Errorf("failed to add path to watcher: %w", err)}
-		return
-	}
 	defer func() {
 		if err := rw.Close(); err != nil {
 			cmd.Log.Error("Failed to close watcher", slog.Any("error", err))
 		}
 	}()
+	if err = rw.Add(cmd.Args.Path); err != nil {
+		cmd.Log.Error("Failed to add path to watcher", slog.Any("error", err))
+		errs <- FatalError{Err: fmt.Errorf("failed to add path to watcher: %w", err)}
+		return
+	}
 	cmd.Log.Debug("Waiting for context to be cancelled to stop watching files")
 	<-ctx.Done()
 }
