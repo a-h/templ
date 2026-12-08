@@ -20,6 +20,8 @@ import (
 	"github.com/a-h/templ/cmd/templ/generatecmd"
 	"github.com/a-h/templ/cmd/templ/generatecmd/modcheck"
 	"github.com/a-h/templ/internal/htmlfind"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"golang.org/x/net/html"
 	"golang.org/x/sync/errgroup"
 )
@@ -94,28 +96,18 @@ func TestCanAccessDirect(t *testing.T) {
 		return
 	}
 	args, teardown, err := Setup(false)
-	if err != nil {
-		t.Fatalf("failed to setup test: %v", err)
-	}
+	require.NoError(t, err, "failed to set up test")
 	defer teardown(t)
 
 	// Assert.
 	doc, err := getHTML(args.AppURL)
-	if err != nil {
-		t.Fatalf("failed to read HTML: %v", err)
-	}
+	require.NoError(t, err, "failed to read HTML")
 	countElements := htmlfind.All(doc, htmlfind.Element("div", htmlfind.Attr("data-testid", "count")))
-	if len(countElements) != 1 {
-		t.Fatalf("expected 1 count element, got %d", len(countElements))
-	}
+	require.Len(t, countElements, 1)
 	countText := countElements[0].FirstChild.Data
 	actualCount, err := strconv.Atoi(countText)
-	if err != nil {
-		t.Fatalf("got count %q instead of integer", countText)
-	}
-	if actualCount < 1 {
-		t.Errorf("expected count >= 1, got %d", actualCount)
-	}
+	require.NoErrorf(t, err, "expected an integer count, got %q", countText)
+	assert.GreaterOrEqual(t, actualCount, 1)
 }
 
 func TestCanAccessViaProxy(t *testing.T) {
@@ -123,28 +115,18 @@ func TestCanAccessViaProxy(t *testing.T) {
 		return
 	}
 	args, teardown, err := Setup(false)
-	if err != nil {
-		t.Fatalf("failed to setup test: %v", err)
-	}
+	require.NoError(t, err, "failed to set up test")
 	defer teardown(t)
 
 	// Assert.
 	doc, err := getHTML(args.ProxyURL)
-	if err != nil {
-		t.Fatalf("failed to read HTML: %v", err)
-	}
+	require.NoError(t, err, "failed to read HTML")
 	countElements := htmlfind.All(doc, htmlfind.Element("div", htmlfind.Attr("data-testid", "count")))
-	if len(countElements) != 1 {
-		t.Fatalf("expected 1 count element, got %d", len(countElements))
-	}
+	require.Len(t, countElements, 1)
 	countText := countElements[0].FirstChild.Data
 	actualCount, err := strconv.Atoi(countText)
-	if err != nil {
-		t.Fatalf("got count %q instead of integer", countText)
-	}
-	if actualCount < 1 {
-		t.Errorf("expected count >= 1, got %d", actualCount)
-	}
+	require.NoErrorf(t, err, "expected an integer count, got %q", countText)
+	assert.GreaterOrEqual(t, actualCount, 1)
 }
 
 type Event struct {
@@ -191,9 +173,7 @@ func TestFileModificationsResultInSSEWithGzip(t *testing.T) {
 		return
 	}
 	args, teardown, err := Setup(false)
-	if err != nil {
-		t.Fatalf("failed to setup test: %v", err)
-	}
+	require.NoError(t, err, "failed to set up test")
 	defer teardown(t)
 
 	// Start the SSE check.
@@ -205,25 +185,17 @@ func TestFileModificationsResultInSSEWithGzip(t *testing.T) {
 
 	// Assert data is expected.
 	doc, err := getHTML(args.ProxyURL)
-	if err != nil {
-		t.Fatalf("failed to read HTML: %v", err)
-	}
+	require.NoError(t, err, "failed to read HTML")
 	modified := htmlfind.All(doc, htmlfind.Element("div", htmlfind.Attr("data-testid", "modification")))
-	if len(modified) != 1 {
-		t.Fatalf("expected 1 modification element, got %d", len(modified))
-	}
-	if text := modified[0].FirstChild.Data; text != "Original" {
-		t.Errorf("expected %q, got %q", "Original", text)
-	}
+	require.Len(t, modified, 1)
+	assert.Equal(t, "Original", modified[0].FirstChild.Data)
 
 	// Change file.
 	templFile := filepath.Join(args.AppDir, "templates.templ")
 	err = replaceInFile(templFile,
 		`<div data-testid="modification">Original</div>`,
 		`<div data-testid="modification">Updated</div>`)
-	if err != nil {
-		t.Errorf("failed to replace text in file: %v", err)
-	}
+	assert.NoError(t, err, "failed to replace text in file")
 
 	// Give the filesystem watcher a few seconds.
 	var reloadCount int
@@ -239,27 +211,17 @@ loop:
 			break loop
 		}
 	}
-	if reloadCount == 0 {
-		t.Error("failed to receive SSE about update after 5 seconds")
-	}
+	assert.NotZero(t, reloadCount, "failed to receive SSE about update after 5 seconds")
 
 	// Check to see if there were any errors.
-	if eventsErr != nil {
-		t.Errorf("error reading events: %v", err)
-	}
+	assert.NoError(t, eventsErr, "reading events")
 
 	// See results in browser immediately.
 	doc, err = getHTML(args.ProxyURL)
-	if err != nil {
-		t.Fatalf("failed to read HTML: %v", err)
-	}
+	require.NoError(t, err, "failed to read HTML")
 	modified = htmlfind.All(doc, htmlfind.Element("div", htmlfind.Attr("data-testid", "modification")))
-	if len(modified) != 1 {
-		t.Fatalf("expected 1 modification element, got %d", len(modified))
-	}
-	if text := modified[0].FirstChild.Data; text != "Updated" {
-		t.Errorf("expected %q, got %q", "Updated", text)
-	}
+	require.Len(t, modified, 1)
+	assert.Equal(t, "Updated", modified[0].FirstChild.Data)
 }
 
 func TestFileModificationsResultInSSE(t *testing.T) {
@@ -267,9 +229,7 @@ func TestFileModificationsResultInSSE(t *testing.T) {
 		return
 	}
 	args, teardown, err := Setup(false)
-	if err != nil {
-		t.Fatalf("failed to setup test: %v", err)
-	}
+	require.NoError(t, err, "failed to set up test")
 	defer teardown(t)
 
 	// Start the SSE check.
@@ -281,25 +241,17 @@ func TestFileModificationsResultInSSE(t *testing.T) {
 
 	// Assert data is expected.
 	doc, err := getHTML(args.ProxyURL)
-	if err != nil {
-		t.Fatalf("failed to read HTML: %v", err)
-	}
+	require.NoError(t, err, "failed to read HTML")
 	modified := htmlfind.All(doc, htmlfind.Element("div", htmlfind.Attr("data-testid", "modification")))
-	if len(modified) != 1 {
-		t.Fatalf("expected 1 modification element, got %d", len(modified))
-	}
-	if text := modified[0].FirstChild.Data; text != "Original" {
-		t.Errorf("expected %q, got %q", "Original", text)
-	}
+	require.Len(t, modified, 1)
+	assert.Equal(t, "Original", modified[0].FirstChild.Data)
 
 	// Change file.
 	templFile := filepath.Join(args.AppDir, "templates.templ")
 	err = replaceInFile(templFile,
 		`<div data-testid="modification">Original</div>`,
 		`<div data-testid="modification">Updated</div>`)
-	if err != nil {
-		t.Errorf("failed to replace text in file: %v", err)
-	}
+	assert.NoError(t, err, "failed to replace text in file")
 
 	// Give the filesystem watcher a few seconds.
 	var reloadCount int
@@ -315,27 +267,17 @@ loop:
 			break loop
 		}
 	}
-	if reloadCount == 0 {
-		t.Error("failed to receive SSE about update after 5 seconds")
-	}
+	assert.NotZero(t, reloadCount, "failed to receive SSE about update after 5 seconds")
 
 	// Check to see if there were any errors.
-	if eventsErr != nil {
-		t.Errorf("error reading events: %v", err)
-	}
+	assert.NoError(t, eventsErr, "reading events")
 
 	// See results in browser immediately.
 	doc, err = getHTML(args.ProxyURL)
-	if err != nil {
-		t.Fatalf("failed to read HTML: %v", err)
-	}
+	require.NoError(t, err, "failed to read HTML")
 	modified = htmlfind.All(doc, htmlfind.Element("div", htmlfind.Attr("data-testid", "modification")))
-	if len(modified) != 1 {
-		t.Fatalf("expected 1 modification element, got %d", len(modified))
-	}
-	if text := modified[0].FirstChild.Data; text != "Updated" {
-		t.Errorf("expected %q, got %q", "Updated", text)
-	}
+	require.Len(t, modified, 1)
+	assert.Equal(t, "Updated", modified[0].FirstChild.Data)
 }
 
 func NewTestArgs(modRoot, appDir string, appPort int, proxyBind string, proxyPort int) TestArgs {
@@ -446,22 +388,14 @@ func waitForURL(url string) (err error) {
 
 func TestGenerateReturnsErrors(t *testing.T) {
 	wd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("could not find working dir: %v", err)
-	}
+	require.NoError(t, err, "could not find working directory")
 	moduleRoot, err := modcheck.WalkUp(wd)
-	if err != nil {
-		t.Fatalf("could not find local templ go.mod file: %v", err)
-	}
+	require.NoError(t, err, "could not find local templ go.mod")
 
 	appDir, err := createTestProject(moduleRoot)
-	if err != nil {
-		t.Fatalf("failed to create test project: %v", err)
-	}
+	require.NoError(t, err, "failed to create test project")
 	defer func() {
-		if err = os.RemoveAll(appDir); err != nil {
-			t.Fatalf("failed to remove test dir %q: %v", appDir, err)
-		}
+		require.NoErrorf(t, os.RemoveAll(appDir), "failed to remove test directory %q", appDir)
 	}()
 
 	// Break the HTML.
@@ -469,13 +403,9 @@ func TestGenerateReturnsErrors(t *testing.T) {
 	err = replaceInFile(templFile,
 		`<div data-testid="modification">Original</div>`,
 		`<div data-testid="modification" -unclosed div-</div>`)
-	if err != nil {
-		t.Errorf("failed to replace text in file: %v", err)
-	}
+	assert.NoError(t, err, "failed to replace text in file")
 
 	// Run.
 	err = generatecmd.Run(context.Background(), io.Discard, io.Discard, []string{"-path", appDir, "-include-version=false", "-include-timestamp=false", "-keep-orphaned-files=false"})
-	if err == nil {
-		t.Errorf("expected generation error, got %v", err)
-	}
+	assert.Error(t, err, "expected generation error")
 }

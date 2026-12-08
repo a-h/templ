@@ -20,6 +20,8 @@ import (
 
 	"github.com/andybalholm/brotli"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"golang.org/x/net/html"
 )
 
@@ -55,9 +57,7 @@ func TestRoundTripper(t *testing.T) {
 			}
 			resp := &http.Response{Header: make(http.Header)}
 			rt.setShouldSkipResponseModificationHeader(req, resp)
-			if resp.Header.Get("templ-skip-modify") != tc.expectedSkip {
-				t.Errorf("expected templ-skip-modify header to be %q, got %q", tc.expectedSkip, resp.Header.Get("templ-skip-modify"))
-			}
+			assert.Equal(t, tc.expectedSkip, resp.Header.Get("templ-skip-modify"))
 		})
 	}
 }
@@ -66,9 +66,7 @@ func getScriptTag(t *testing.T, nonce string) string {
 	script := reloadScript(nonce)
 	var buf bytes.Buffer
 	err := html.Render(&buf, script)
-	if err != nil {
-		t.Fatalf("unexpected error rendering script tag: %v", err)
-	}
+	require.NoError(t, err, "rendering script tag")
 	return buf.String()
 }
 
@@ -92,18 +90,12 @@ func TestProxy(t *testing.T) {
 		log := slog.New(slog.NewJSONHandler(io.Discard, nil))
 		h := New(log, "http", "127.0.0.1", 7474, &url.URL{Scheme: "http", Host: "example.com"})
 		err := h.modifyResponse(r)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		require.NoError(t, err)
 
 		// Assert
-		if r.Header.Get("Content-Length") != "16" {
-			t.Errorf("expected content length to be 16, got %v", r.Header.Get("Content-Length"))
-		}
+		assert.Equal(t, "16", r.Header.Get("Content-Length"))
 		actualBody, err := io.ReadAll(r.Body)
-		if err != nil {
-			t.Fatalf("unexpected error reading response: %v", err)
-		}
+		require.NoError(t, err, "reading response")
 		if diff := cmp.Diff(`{"key": "value"}`, string(actualBody)); diff != "" {
 			t.Errorf("unexpected response body (-got +want):\n%s", diff)
 		}
@@ -128,18 +120,12 @@ func TestProxy(t *testing.T) {
 		log := slog.New(slog.NewJSONHandler(io.Discard, nil))
 		h := New(log, "http", "127.0.0.1", 7474, &url.URL{Scheme: "http", Host: "example.com"})
 		err := h.modifyResponse(r)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		require.NoError(t, err)
 
 		// Assert
-		if r.Header.Get("Content-Length") != "5" {
-			t.Errorf("expected content length to be 5, got %v", r.Header.Get("Content-Length"))
-		}
+		assert.Equal(t, "5", r.Header.Get("Content-Length"))
 		actualBody, err := io.ReadAll(r.Body)
-		if err != nil {
-			t.Fatalf("unexpected error reading response: %v", err)
-		}
+		require.NoError(t, err, "reading response")
 		if diff := cmp.Diff(`Hello`, string(actualBody)); diff != "" {
 			t.Errorf("unexpected response body (-got +want):\n%s", diff)
 		}
@@ -160,28 +146,18 @@ func TestProxy(t *testing.T) {
 		r.Header.Set("Content-Length", "26")
 
 		expectedString, err := insertScriptTagIntoBody("", `<html><body></body></html>`)
-		if err != nil {
-			t.Fatalf("unexpected error inserting script: %v", err)
-		}
-		if !strings.Contains(expectedString, getScriptTag(t, "")) {
-			t.Fatalf("expected the script tag to be inserted, but it wasn't: %q", expectedString)
-		}
+		require.NoError(t, err, "inserting script")
+		require.Contains(t, expectedString, getScriptTag(t, ""))
 
 		// Act
 		log := slog.New(slog.NewJSONHandler(io.Discard, nil))
 		h := New(log, "http", "127.0.0.1", 7474, &url.URL{Scheme: "http", Host: "example.com"})
-		if err = h.modifyResponse(r); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		require.NoError(t, h.modifyResponse(r))
 
 		// Assert
-		if r.Header.Get("Content-Length") != fmt.Sprintf("%d", len(expectedString)) {
-			t.Errorf("expected content length to be %d, got %v", len(expectedString), r.Header.Get("Content-Length"))
-		}
+		assert.Equal(t, strconv.Itoa(len(expectedString)), r.Header.Get("Content-Length"))
 		actualBody, err := io.ReadAll(r.Body)
-		if err != nil {
-			t.Fatalf("unexpected error reading response: %v", err)
-		}
+		require.NoError(t, err, "reading response")
 		if diff := cmp.Diff(expectedString, string(actualBody)); diff != "" {
 			t.Errorf("unexpected response body (-got +want):\n%s", diff)
 		}
@@ -204,28 +180,18 @@ func TestProxy(t *testing.T) {
 		r.Header.Set("Content-Security-Policy", fmt.Sprintf("script-src 'nonce-%s'", nonce))
 
 		expectedString, err := insertScriptTagIntoBody(nonce, `<html><body></body></html>`)
-		if err != nil {
-			t.Fatalf("unexpected error inserting script: %v", err)
-		}
-		if !strings.Contains(expectedString, getScriptTag(t, nonce)) {
-			t.Fatalf("expected the script tag to be inserted, but it wasn't: %q", expectedString)
-		}
+		require.NoError(t, err, "inserting script")
+		require.Contains(t, expectedString, getScriptTag(t, nonce))
 
 		// Act
 		log := slog.New(slog.NewJSONHandler(io.Discard, nil))
 		h := New(log, "http", "127.0.0.1", 7474, &url.URL{Scheme: "http", Host: "example.com"})
-		if err = h.modifyResponse(r); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		require.NoError(t, h.modifyResponse(r))
 
 		// Assert
-		if r.Header.Get("Content-Length") != fmt.Sprintf("%d", len(expectedString)) {
-			t.Errorf("expected content length to be %d, got %v", len(expectedString), r.Header.Get("Content-Length"))
-		}
+		assert.Equal(t, strconv.Itoa(len(expectedString)), r.Header.Get("Content-Length"))
 		actualBody, err := io.ReadAll(r.Body)
-		if err != nil {
-			t.Fatalf("unexpected error reading response: %v", err)
-		}
+		require.NoError(t, err, "reading response")
 		if diff := cmp.Diff(expectedString, string(actualBody)); diff != "" {
 			t.Errorf("unexpected response body (-got +want):\n%s", diff)
 		}
@@ -246,31 +212,19 @@ func TestProxy(t *testing.T) {
 		r.Header.Set("Content-Length", "26")
 
 		expectedString, err := insertScriptTagIntoBody("", `<html><body><script>console.log("<body></body>")</script></body></html>`)
-		if err != nil {
-			t.Fatalf("unexpected error inserting script: %v", err)
-		}
-		if !strings.Contains(expectedString, getScriptTag(t, "")) {
-			t.Fatalf("expected the script tag to be inserted, but it wasn't: %q", expectedString)
-		}
-		if !strings.Contains(expectedString, `console.log("<body></body>")`) {
-			t.Fatalf("expected the script tag to be inserted, but mangled the html: %q", expectedString)
-		}
+		require.NoError(t, err, "inserting script")
+		require.Contains(t, expectedString, getScriptTag(t, ""))
+		require.Contains(t, expectedString, `console.log("<body></body>")`)
 
 		// Act
 		log := slog.New(slog.NewJSONHandler(io.Discard, nil))
 		h := New(log, "http", "127.0.0.1", 7474, &url.URL{Scheme: "http", Host: "example.com"})
-		if err = h.modifyResponse(r); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		require.NoError(t, h.modifyResponse(r))
 
 		// Assert
-		if r.Header.Get("Content-Length") != fmt.Sprintf("%d", len(expectedString)) {
-			t.Errorf("expected content length to be %d, got %v", len(expectedString), r.Header.Get("Content-Length"))
-		}
+		assert.Equal(t, strconv.Itoa(len(expectedString)), r.Header.Get("Content-Length"))
 		actualBody, err := io.ReadAll(r.Body)
-		if err != nil {
-			t.Fatalf("unexpected error reading response: %v", err)
-		}
+		require.NoError(t, err, "reading response")
 		if diff := cmp.Diff(expectedString, string(actualBody)); diff != "" {
 			t.Errorf("unexpected response body (-got +want):\n%s", diff)
 		}
@@ -297,18 +251,12 @@ func TestProxy(t *testing.T) {
 		log := slog.New(slog.NewJSONHandler(io.Discard, nil))
 		h := New(log, "http", "127.0.0.1", 7474, &url.URL{Scheme: "http", Host: "example.com"})
 		err := h.modifyResponse(r)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		require.NoError(t, err)
 
 		// Assert
-		if r.Header.Get("Content-Length") != "16" {
-			t.Errorf("expected content length to be 16, got %v", r.Header.Get("Content-Length"))
-		}
+		assert.Equal(t, "16", r.Header.Get("Content-Length"))
 		actualBody, err := io.ReadAll(r.Body)
-		if err != nil {
-			t.Fatalf("unexpected error reading response: %v", err)
-		}
+		require.NoError(t, err, "reading response")
 		if diff := cmp.Diff(`{"key": "value"}`, string(actualBody)); diff != "" {
 			t.Errorf("unexpected response body (-got +want):\n%s", diff)
 		}
@@ -319,27 +267,17 @@ func TestProxy(t *testing.T) {
 		var buf bytes.Buffer
 		gzw := gzip.NewWriter(&buf)
 		_, err := gzw.Write([]byte(body))
-		if err != nil {
-			t.Fatalf("unexpected error writing gzip: %v", err)
-		}
-		if err = gzw.Close(); err != nil {
-			t.Fatalf("unexpected error closing gzip writer: %v", err)
-		}
+		require.NoError(t, err, "writing gzip")
+		require.NoError(t, gzw.Close())
 
 		expectedString, err := insertScriptTagIntoBody("", body)
-		if err != nil {
-			t.Fatalf("unexpected error inserting script: %v", err)
-		}
+		require.NoError(t, err, "inserting script")
 
 		var expectedBytes bytes.Buffer
 		gzw = gzip.NewWriter(&expectedBytes)
 		_, err = gzw.Write([]byte(expectedString))
-		if err != nil {
-			t.Fatalf("unexpected error writing gzip: %v", err)
-		}
-		if err = gzw.Close(); err != nil {
-			t.Fatalf("unexpected error closing gzip writer: %v", err)
-		}
+		require.NoError(t, err, "writing gzip")
+		require.NoError(t, gzw.Close())
 		expectedLength := len(expectedBytes.Bytes())
 
 		r := &http.Response{
@@ -360,23 +298,15 @@ func TestProxy(t *testing.T) {
 		log := slog.New(slog.NewJSONHandler(io.Discard, nil))
 		h := New(log, "http", "127.0.0.1", 7474, &url.URL{Scheme: "http", Host: "example.com"})
 		err = h.modifyResponse(r)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		require.NoError(t, err)
 
 		// Assert
-		if r.Header.Get("Content-Length") != fmt.Sprintf("%d", expectedLength) {
-			t.Errorf("expected content length to be %d, got %v", expectedLength, r.Header.Get("Content-Length"))
-		}
+		assert.Equal(t, strconv.Itoa(expectedLength), r.Header.Get("Content-Length"))
 
 		gr, err := gzip.NewReader(r.Body)
-		if err != nil {
-			t.Fatalf("unexpected error reading response: %v", err)
-		}
+		require.NoError(t, err, "reading response")
 		actualBody, err := io.ReadAll(gr)
-		if err != nil {
-			t.Fatalf("unexpected error reading response: %v", err)
-		}
+		require.NoError(t, err, "reading response")
 		if diff := cmp.Diff(expectedString, string(actualBody)); diff != "" {
 			t.Errorf("unexpected response body (-got +want):\n%s", diff)
 		}
@@ -387,27 +317,17 @@ func TestProxy(t *testing.T) {
 		var buf bytes.Buffer
 		brw := brotli.NewWriter(&buf)
 		_, err := brw.Write([]byte(body))
-		if err != nil {
-			t.Fatalf("unexpected error writing gzip: %v", err)
-		}
-		if err = brw.Close(); err != nil {
-			t.Fatalf("unexpected error closing brotli writer: %v", err)
-		}
+		require.NoError(t, err, "writing brotli")
+		require.NoError(t, brw.Close())
 
 		expectedString, err := insertScriptTagIntoBody("", body)
-		if err != nil {
-			t.Fatalf("unexpected error inserting script: %v", err)
-		}
+		require.NoError(t, err, "inserting script")
 
 		var expectedBytes bytes.Buffer
 		brw = brotli.NewWriter(&expectedBytes)
 		_, err = brw.Write([]byte(expectedString))
-		if err != nil {
-			t.Fatalf("unexpected error writing gzip: %v", err)
-		}
-		if err = brw.Close(); err != nil {
-			t.Fatalf("unexpected error closing brotli writer: %v", err)
-		}
+		require.NoError(t, err, "writing brotli")
+		require.NoError(t, brw.Close())
 		expectedLength := len(expectedBytes.Bytes())
 
 		r := &http.Response{
@@ -428,19 +348,13 @@ func TestProxy(t *testing.T) {
 		log := slog.New(slog.NewJSONHandler(io.Discard, nil))
 		h := New(log, "http", "127.0.0.1", 7474, &url.URL{Scheme: "http", Host: "example.com"})
 		err = h.modifyResponse(r)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		require.NoError(t, err)
 
 		// Assert
-		if r.Header.Get("Content-Length") != fmt.Sprintf("%d", expectedLength) {
-			t.Errorf("expected content length to be %d, got %v", expectedLength, r.Header.Get("Content-Length"))
-		}
+		assert.Equal(t, strconv.Itoa(expectedLength), r.Header.Get("Content-Length"))
 
 		actualBody, err := io.ReadAll(brotli.NewReader(r.Body))
-		if err != nil {
-			t.Fatalf("unexpected error reading response: %v", err)
-		}
+		require.NoError(t, err, "reading response")
 		if diff := cmp.Diff(expectedString, string(actualBody)); diff != "" {
 			t.Errorf("unexpected response body (-got +want):\n%s", diff)
 		}
@@ -462,19 +376,13 @@ func TestProxy(t *testing.T) {
 		r.Header.Set("Transfer-Encoding", "chunked")
 
 		expectedString, err := insertScriptTagIntoBody("", `<html><head></head><body></body></html>`)
-		if err != nil {
-			t.Fatalf("unexpected error inserting script: %v", err)
-		}
-		if !strings.Contains(expectedString, getScriptTag(t, "")) {
-			t.Fatalf("expected the script tag to be inserted, but it wasn't: %q", expectedString)
-		}
+		require.NoError(t, err, "inserting script")
+		require.Contains(t, expectedString, getScriptTag(t, ""))
 
 		// Act
 		log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 		h := New(log, "http", "127.0.0.1", 7474, &url.URL{Scheme: "http", Host: "example.com"})
-		if err := h.modifyResponse(r); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		require.NoError(t, h.modifyResponse(r))
 
 		streamingGap := 100 * time.Millisecond
 		var writerErr1, writerErr2, reqWriterErr error
@@ -486,9 +394,7 @@ func TestProxy(t *testing.T) {
 		}()
 
 		// Assert
-		if got := r.Header.Get("Content-Length"); got != "" {
-			t.Errorf("expected Content-Length to be cleared for streaming, got %q", got)
-		}
+		assert.Empty(t, r.Header.Get("Content-Length"))
 
 		// Read the response body as it comes in, and look for at least one gap between tokens.
 		// The measured gap is shorter than streamingGap, because the writer starts sleeping while
@@ -513,27 +419,18 @@ func TestProxy(t *testing.T) {
 				}
 				t.Error("unexpected error token:", z.Err())
 			default:
-				if _, err := sBB.Write([]byte(z.Token().String())); err != nil {
-					t.Error("unexpected error writing token:", err)
-				}
+				_, err := sBB.Write([]byte(z.Token().String()))
+				assert.NoError(t, err, "writing token")
 			}
 		}
 		if diff := cmp.Diff(expectedString, sBB.String()); diff != "" {
 			t.Errorf("unexpected response body (-got +want):\n%s", diff)
 		}
-		if largestGap < minGap {
-			t.Errorf("expected at least one gap of >%v between tokens, got largest gap of %v", minGap, largestGap)
-		}
+		assert.GreaterOrEqual(t, largestGap, minGap)
 
-		if writerErr1 != nil {
-			t.Errorf("unexpected error writing part 1 of response: %v", writerErr1)
-		}
-		if writerErr2 != nil {
-			t.Errorf("unexpected error writing part 2 of response: %v", writerErr2)
-		}
-		if reqWriterErr != nil {
-			t.Errorf("unexpected error closing request writer: %v", reqWriterErr)
-		}
+		assert.NoError(t, writerErr1, "writing part 1 of response")
+		assert.NoError(t, writerErr2, "writing part 2 of response")
+		assert.NoError(t, reqWriterErr, "closing request writer")
 	})
 	t.Run("stream gzip: chunked gzip response has the script inserted", func(t *testing.T) {
 		// Arrange: simulate a backend that sends a chunked, gzip-compressed HTML response.
@@ -555,19 +452,13 @@ func TestProxy(t *testing.T) {
 
 		body := `<html><head></head><body></body></html>`
 		expectedString, err := insertScriptTagIntoBody("", body)
-		if err != nil {
-			t.Fatalf("unexpected error inserting script: %v", err)
-		}
-		if !strings.Contains(expectedString, getScriptTag(t, "")) {
-			t.Fatalf("expected the script tag to be inserted, but it wasn't: %q", expectedString)
-		}
+		require.NoError(t, err, "inserting script")
+		require.Contains(t, expectedString, getScriptTag(t, ""))
 
 		// Act
 		log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 		h := New(log, "http", "127.0.0.1", 7474, &url.URL{Scheme: "http", Host: "example.com"})
-		if err := h.modifyResponse(r); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		require.NoError(t, h.modifyResponse(r))
 
 		// Write gzip-compressed HTML to the pipe in chunks to simulate a streaming backend.
 		var writerErr error
@@ -586,19 +477,13 @@ func TestProxy(t *testing.T) {
 
 		// Assert: read the modified response and decompress it.
 		gr, err := gzip.NewReader(r.Body)
-		if err != nil {
-			t.Fatalf("unexpected error creating gzip reader: %v", err)
-		}
+		require.NoError(t, err, "creating gzip reader")
 		actualBody, err := io.ReadAll(gr)
-		if err != nil {
-			t.Fatalf("unexpected error reading response: %v", err)
-		}
+		require.NoError(t, err, "reading response")
 		if diff := cmp.Diff(expectedString, string(actualBody)); diff != "" {
 			t.Errorf("unexpected response body (-got +want):\n%s", diff)
 		}
-		if writerErr != nil {
-			t.Errorf("unexpected error writing gzip to pipe: %v", writerErr)
-		}
+		assert.NoError(t, writerErr, "writing gzip to pipe")
 	})
 	t.Run("notify-proxy: sending POST request to /_templ/reload/events should receive reload sse event", func(t *testing.T) {
 		// Arrange 1: create a test proxy server.
@@ -607,22 +492,16 @@ func TestProxy(t *testing.T) {
 		defer dummyServer.Close()
 
 		u, err := url.Parse(dummyServer.URL)
-		if err != nil {
-			t.Fatalf("unexpected error parsing URL: %v", err)
-		}
+		require.NoError(t, err, "parsing backend URL")
 		log := slog.New(slog.NewJSONHandler(io.Discard, nil))
 		handler := New(log, "http", "0.0.0.0", 0, u)
 		proxyServer := httptest.NewServer(handler)
 		defer proxyServer.Close()
 
 		u2, err := url.Parse(proxyServer.URL)
-		if err != nil {
-			t.Fatalf("unexpected error parsing URL: %v", err)
-		}
+		require.NoError(t, err, "parsing proxy URL")
 		port, err := strconv.Atoi(u2.Port())
-		if err != nil {
-			t.Fatalf("unexpected error parsing port: %v", err)
-		}
+		require.NoError(t, err, "parsing proxy port")
 
 		// Arrange 2: start a goroutine to listen for sse events.
 		ctx := context.Background()
@@ -668,9 +547,7 @@ func TestProxy(t *testing.T) {
 		select { // Either SSE is listening or an error occurred.
 		case <-sseListening:
 			err = NotifyProxy(u2.Hostname(), port)
-			if err != nil {
-				t.Fatalf("unexpected error notifying proxy: %v", err)
-			}
+			require.NoError(t, err, "notifying proxy")
 		case err := <-errChan:
 			if err == nil {
 				t.Fatalf("unexpected sse response: %v", err)
@@ -680,9 +557,7 @@ func TestProxy(t *testing.T) {
 		// Assert.
 		select { // Either SSE has a expected response or an error or timeout occurred.
 		case resp := <-sseRespCh:
-			if !strings.Contains(resp, "event: message\ndata: reload") {
-				t.Errorf("expected sse reload event to be received, got: %q", resp)
-			}
+			assert.Contains(t, resp, "event: message\ndata: reload")
 		case err := <-errChan:
 			if err == nil {
 				t.Fatalf("unexpected sse response: %v", err)
@@ -711,9 +586,7 @@ func TestProxy(t *testing.T) {
 		log := slog.New(lh)
 		h := New(log, "http", "127.0.0.1", 7474, &url.URL{Scheme: "http", Host: "example.com"})
 		err := h.modifyResponse(r)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		require.NoError(t, err)
 
 		// Assert
 		if len(lh.records) != 1 {
@@ -725,12 +598,8 @@ func TestProxy(t *testing.T) {
 			t.Fatalf("expected 1 log entry, but got %d: \n%s", len(lh.records), sb.String())
 		}
 		record := lh.records[0]
-		if record.Message != unsupportedContentEncoding {
-			t.Errorf("expected warning message %q, got %q", unsupportedContentEncoding, record.Message)
-		}
-		if record.Level != slog.LevelWarn {
-			t.Errorf("expected warning, got level %v", record.Level)
-		}
+		assert.Equal(t, unsupportedContentEncoding, record.Message)
+		assert.Equal(t, slog.LevelWarn, record.Level)
 	})
 }
 
@@ -819,9 +688,7 @@ func TestParseNonce(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			nonce := parseNonce(tc.csp)
-			if nonce != tc.expected {
-				t.Errorf("expected nonce to be %s, but got %s", tc.expected, nonce)
-			}
+			assert.Equal(t, tc.expected, nonce)
 		})
 	}
 }
@@ -840,24 +707,14 @@ var y = true && false;
 
 		var output bytes.Buffer
 		err := streamInsertAfterBodyOpen("", strings.NewReader(input), &output)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		require.NoError(t, err)
 
 		result := output.String()
 
-		if !strings.Contains(result, "localStorage.getItem('test')") {
-			t.Errorf("expected single quotes to not be escaped, got: %s", result)
-		}
-		if strings.Contains(result, "&#39;") {
-			t.Errorf("single quotes should not be escaped to &#39;, got: %s", result)
-		}
-		if !strings.Contains(result, "true && false") {
-			t.Errorf("expected && to not be escaped, got: %s", result)
-		}
-		if strings.Contains(result, "&amp;&amp;") {
-			t.Errorf("&& should not be escaped to &amp;&amp;, got: %s", result)
-		}
+		assert.Contains(t, result, "localStorage.getItem('test')")
+		assert.NotContains(t, result, "&#39;")
+		assert.Contains(t, result, "true && false")
+		assert.NotContains(t, result, "&amp;&amp;")
 	})
 
 	t.Run("large HTML with script tags maintains character integrity", func(t *testing.T) {
@@ -878,27 +735,15 @@ alert("test");
 
 		var output bytes.Buffer
 		err := streamInsertAfterBodyOpen("", strings.NewReader(input), &output)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		require.NoError(t, err)
 
 		result := output.String()
 
-		if !strings.Contains(result, "localStorage.getItem('test')") {
-			t.Errorf("expected single quotes to not be escaped in large document")
-		}
-		if strings.Contains(result, "&#39;") {
-			t.Errorf("single quotes should not be escaped to &#39; in large document")
-		}
-		if !strings.Contains(result, "true && false") {
-			t.Errorf("expected && to not be escaped in large document")
-		}
-		if strings.Contains(result, "&amp;&amp;") {
-			t.Errorf("&& should not be escaped to &amp;&amp; in large document")
-		}
-		if !strings.Contains(result, `alert("test")`) {
-			t.Errorf("expected double quotes to not be escaped in large document")
-		}
+		assert.Contains(t, result, "localStorage.getItem('test')")
+		assert.NotContains(t, result, "&#39;")
+		assert.Contains(t, result, "true && false")
+		assert.NotContains(t, result, "&amp;&amp;")
+		assert.Contains(t, result, `alert("test")`)
 	})
 
 	t.Run("script with nonce attribute is inserted correctly", func(t *testing.T) {
@@ -907,17 +752,11 @@ alert("test");
 
 		var output bytes.Buffer
 		err := streamInsertAfterBodyOpen(nonce, strings.NewReader(input), &output)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		require.NoError(t, err)
 
 		result := output.String()
 
-		if !strings.Contains(result, `nonce="`+nonce+`"`) {
-			t.Errorf("expected nonce attribute to be present with value %s, got: %s", nonce, result)
-		}
-		if !strings.Contains(result, `src="/_templ/reload/script.js"`) {
-			t.Errorf("expected script src to be present, got: %s", result)
-		}
+		assert.Contains(t, result, `nonce="`+nonce+`"`)
+		assert.Contains(t, result, `src="/_templ/reload/script.js"`)
 	})
 }

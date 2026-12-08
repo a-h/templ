@@ -2,12 +2,13 @@ package watcher
 
 import (
 	"context"
-	"fmt"
 	"regexp"
 	"testing"
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestWatchDebouncesDuplicates(t *testing.T) {
@@ -15,13 +16,9 @@ func TestWatchDebouncesDuplicates(t *testing.T) {
 	events := make(chan fsnotify.Event, 2)
 	errors := make(chan error)
 	watchPattern, err := regexp.Compile(".*")
-	if err != nil {
-		t.Fatal(fmt.Errorf("failed to compile watch pattern: %w", err))
-	}
+	require.NoError(t, err, "failed to compile watch pattern")
 	rw, err := Recursive(ctx, watchPattern, nil, nil, events, errors)
-	if err != nil {
-		t.Fatal(fmt.Errorf("failed to create recursive watcher: %w", err))
-	}
+	require.NoError(t, err, "failed to create recursive watcher")
 	go func() {
 		rw.w.Events <- fsnotify.Event{Name: "test.templ"}
 		rw.w.Events <- fsnotify.Event{Name: "test.templ"}
@@ -33,13 +30,9 @@ func TestWatchDebouncesDuplicates(t *testing.T) {
 		case <-rw.Events:
 			count++
 		case <-exp:
-			if count != 1 {
-				t.Errorf("expected 1 event, got %d", count)
-			}
+			assert.Equal(t, 1, count)
 			cancel()
-			if err := rw.Close(); err != nil {
-				t.Errorf("unexpected error closing watcher: %v", err)
-			}
+			assert.NoError(t, rw.Close(), "closing watcher")
 			return
 		}
 	}
@@ -68,13 +61,9 @@ func TestWatchDoesNotDebounceDifferentEvents(t *testing.T) {
 		events := make(chan fsnotify.Event, 2)
 		errors := make(chan error)
 		watchPattern, err := regexp.Compile(".*")
-		if err != nil {
-			t.Fatal(fmt.Errorf("failed to compile watch pattern: %w", err))
-		}
+		require.NoError(t, err, "failed to compile watch pattern")
 		rw, err := Recursive(ctx, watchPattern, nil, nil, events, errors)
-		if err != nil {
-			t.Fatal(fmt.Errorf("failed to create recursive watcher: %w", err))
-		}
+		require.NoError(t, err, "failed to create recursive watcher")
 		go func() {
 			rw.w.Events <- test.event1
 			rw.w.Events <- test.event2
@@ -86,13 +75,9 @@ func TestWatchDoesNotDebounceDifferentEvents(t *testing.T) {
 			case <-rw.Events:
 				count++
 			case <-exp:
-				if count != 2 {
-					t.Errorf("expected 2 event, got %d", count)
-				}
+				assert.Equal(t, 2, count)
 				cancel()
-				if err := rw.Close(); err != nil {
-					t.Errorf("unexpected error closing watcher: %v", err)
-				}
+				assert.NoError(t, rw.Close(), "closing watcher")
 				return
 			}
 		}
@@ -104,13 +89,9 @@ func TestWatchDoesNotDebounceSeparateEvents(t *testing.T) {
 	events := make(chan fsnotify.Event, 2)
 	errors := make(chan error)
 	watchPattern, err := regexp.Compile(".*")
-	if err != nil {
-		t.Fatal(fmt.Errorf("failed to compile watch pattern: %w", err))
-	}
+	require.NoError(t, err, "failed to compile watch pattern")
 	rw, err := Recursive(ctx, watchPattern, nil, nil, events, errors)
-	if err != nil {
-		t.Fatal(fmt.Errorf("failed to create recursive watcher: %w", err))
-	}
+	require.NoError(t, err, "failed to create recursive watcher")
 	go func() {
 		rw.w.Events <- fsnotify.Event{Name: "test.templ"}
 		<-time.After(200 * time.Millisecond)
@@ -123,13 +104,9 @@ func TestWatchDoesNotDebounceSeparateEvents(t *testing.T) {
 		case <-rw.Events:
 			count++
 		case <-exp:
-			if count != 2 {
-				t.Errorf("expected 2 event, got %d", count)
-			}
+			assert.Equal(t, 2, count)
 			cancel()
-			if err := rw.Close(); err != nil {
-				t.Errorf("unexpected error closing watcher: %v", err)
-			}
+			assert.NoError(t, rw.Close(), "closing watcher")
 			return
 		}
 	}
@@ -140,18 +117,12 @@ func TestWatchIgnoresFilesMatchingIgnorePattern(t *testing.T) {
 	events := make(chan fsnotify.Event, 2)
 	errors := make(chan error)
 	watchPattern, err := regexp.Compile(".*")
-	if err != nil {
-		t.Fatal(fmt.Errorf("failed to compile watch pattern: %w", err))
-	}
+	require.NoError(t, err, "failed to compile watch pattern")
 	ignorePattern, err := regexp.Compile(`ignore\.templ$`)
-	if err != nil {
-		t.Fatal(fmt.Errorf("failed to compile ignore pattern: %w", err))
-	}
+	require.NoError(t, err, "failed to compile ignore pattern")
 
 	rw, err := Recursive(ctx, watchPattern, ignorePattern, nil, events, errors)
-	if err != nil {
-		t.Fatal(fmt.Errorf("failed to create recursive watcher: %w", err))
-	}
+	require.NoError(t, err, "failed to create recursive watcher")
 
 	go func() {
 		// This should be ignored
@@ -167,13 +138,9 @@ func TestWatchIgnoresFilesMatchingIgnorePattern(t *testing.T) {
 		case <-rw.Events:
 			count++
 		case <-exp:
-			if count != 1 {
-				t.Errorf("expected 1 event, got %d", count)
-			}
+			assert.Equal(t, 1, count)
 			cancel()
-			if err := rw.Close(); err != nil {
-				t.Errorf("unexpected error closing watcher: %v", err)
-			}
+			assert.NoError(t, rw.Close(), "closing watcher")
 			return
 		}
 	}
@@ -188,9 +155,7 @@ func TestIgnorePatternTakesPrecedenceOverWatchPattern(t *testing.T) {
 	ignorePattern := regexp.MustCompile(`.*\.ignore\.templ$`)
 
 	rw, err := Recursive(ctx, watchPattern, ignorePattern, nil, events, errors)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
 	go func() {
 		rw.w.Events <- fsnotify.Event{Name: "file.ignore.templ"}
