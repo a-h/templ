@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"golang.org/x/tools/txtar"
 )
 
@@ -60,71 +62,51 @@ func TestFormat(t *testing.T) {
 	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	t.Run("can format a single file from stdin to stdout", func(t *testing.T) {
 		tp, err := setupProjectDir()
-		if err != nil {
-			t.Fatalf("failed to setup project dir: %v", err)
-		}
+		require.NoError(t, err)
 		defer func() {
-			if err := tp.cleanup(); err != nil {
-				t.Errorf("cleanup error: %v", err)
-			}
+			assert.NoError(t, tp.cleanup())
 		}()
 		stdin := strings.NewReader(tp.testFiles["a.templ"].input)
 		stdout := new(strings.Builder)
-		if err = Run(log, stdin, stdout, Arguments{
+		require.NoError(t, Run(log, stdin, stdout, Arguments{
 			ToStdout: true,
-		}); err != nil {
-			t.Fatalf("failed to run format command: %v", err)
-		}
+		}), "failed to run format command")
 		if diff := cmp.Diff(tp.testFiles["a.templ"].expected, stdout.String()); diff != "" {
 			t.Error(diff)
 		}
 	})
 	t.Run("can process a single file to stdout", func(t *testing.T) {
 		tp, err := setupProjectDir()
-		if err != nil {
-			t.Fatalf("failed to setup project dir: %v", err)
-		}
+		require.NoError(t, err)
 		defer func() {
-			if err := tp.cleanup(); err != nil {
-				t.Errorf("cleanup error: %v", err)
-			}
+			assert.NoError(t, tp.cleanup())
 		}()
 		stdout := new(strings.Builder)
-		if err = Run(log, nil, stdout, Arguments{
+		require.NoError(t, Run(log, nil, stdout, Arguments{
 			ToStdout: true,
 			Files: []string{
 				tp.testFiles["a.templ"].name,
 			},
 			FailIfChanged: false,
-		}); err != nil {
-			t.Fatalf("failed to run format command: %v", err)
-		}
+		}), "failed to run format command")
 		if diff := cmp.Diff(tp.testFiles["a.templ"].expected, stdout.String()); diff != "" {
 			t.Error(diff)
 		}
 	})
 	t.Run("can process a single file in place", func(t *testing.T) {
 		tp, err := setupProjectDir()
-		if err != nil {
-			t.Fatalf("failed to setup project dir: %v", err)
-		}
+		require.NoError(t, err)
 		defer func() {
-			if err := tp.cleanup(); err != nil {
-				t.Errorf("cleanup error: %v", err)
-			}
+			assert.NoError(t, tp.cleanup())
 		}()
-		if err = Run(log, nil, nil, Arguments{
+		require.NoError(t, Run(log, nil, nil, Arguments{
 			Files: []string{
 				tp.testFiles["a.templ"].name,
 			},
 			FailIfChanged: false,
-		}); err != nil {
-			t.Fatalf("failed to run format command: %v", err)
-		}
+		}), "failed to run format command")
 		data, err := os.ReadFile(tp.testFiles["a.templ"].name)
-		if err != nil {
-			t.Fatalf("failed to read file: %v", err)
-		}
+		require.NoError(t, err)
 		if diff := cmp.Diff(tp.testFiles["a.templ"].expected, string(data)); diff != "" {
 			t.Error(diff)
 		}
@@ -132,26 +114,18 @@ func TestFormat(t *testing.T) {
 
 	t.Run("fails when fail flag used and change occurs", func(t *testing.T) {
 		tp, err := setupProjectDir()
-		if err != nil {
-			t.Fatalf("failed to setup project dir: %v", err)
-		}
+		require.NoError(t, err)
 		defer func() {
-			if err := tp.cleanup(); err != nil {
-				t.Errorf("cleanup error: %v", err)
-			}
+			assert.NoError(t, tp.cleanup())
 		}()
-		if err = Run(log, nil, nil, Arguments{
+		require.Error(t, Run(log, nil, nil, Arguments{
 			Files: []string{
 				tp.testFiles["a.templ"].name,
 			},
 			FailIfChanged: true,
-		}); err == nil {
-			t.Fatal("command should have exited with an error and did not")
-		}
+		}))
 		data, err := os.ReadFile(tp.testFiles["a.templ"].name)
-		if err != nil {
-			t.Fatalf("failed to read file: %v", err)
-		}
+		require.NoError(t, err)
 		if diff := cmp.Diff(tp.testFiles["a.templ"].expected, string(data)); diff != "" {
 			t.Error(diff)
 		}
@@ -159,26 +133,18 @@ func TestFormat(t *testing.T) {
 
 	t.Run("passes when fail flag used and no change occurs", func(t *testing.T) {
 		tp, err := setupProjectDir()
-		if err != nil {
-			t.Fatalf("failed to setup project dir: %v", err)
-		}
+		require.NoError(t, err)
 		defer func() {
-			if err := tp.cleanup(); err != nil {
-				t.Errorf("cleanup error: %v", err)
-			}
+			assert.NoError(t, tp.cleanup())
 		}()
-		if err = Run(log, nil, nil, Arguments{
+		require.NoError(t, Run(log, nil, nil, Arguments{
 			Files: []string{
 				tp.testFiles["c.templ"].name,
 			},
 			FailIfChanged: true,
-		}); err != nil {
-			t.Fatalf("failed to run format command: %v", err)
-		}
+		}), "failed to run format command")
 		data, err := os.ReadFile(tp.testFiles["c.templ"].name)
-		if err != nil {
-			t.Fatalf("failed to read file: %v", err)
-		}
+		require.NoError(t, err)
 		if diff := cmp.Diff(tp.testFiles["c.templ"].expected, string(data)); diff != "" {
 			t.Error(diff)
 		}

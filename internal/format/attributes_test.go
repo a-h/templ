@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	parser "github.com/a-h/templ/parser/v2"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestAttributes(t *testing.T) {
@@ -59,9 +61,7 @@ func TestAttributes(t *testing.T) {
 			check: func(t *testing.T, children []parser.Node) {
 				t.Helper()
 				ca := children[0].(*parser.Element).Attributes[0].(*parser.ConstantAttribute)
-				if ca.Value != "text-lg font-medium" {
-					t.Errorf("got %q, expected %q", ca.Value, "text-lg font-medium")
-				}
+				assert.Equal(t, "text-lg font-medium", ca.Value)
 			},
 		},
 		{
@@ -81,9 +81,7 @@ func TestAttributes(t *testing.T) {
 			check: func(t *testing.T, children []parser.Node) {
 				t.Helper()
 				ca := children[0].(*parser.Element).Attributes[0].(*parser.ConstantAttribute)
-				if ca.Value != "" {
-					t.Errorf("got %q, expected empty string", ca.Value)
-				}
+				assert.Empty(t, ca.Value)
 			},
 		},
 		{
@@ -104,9 +102,7 @@ func TestAttributes(t *testing.T) {
 			check: func(t *testing.T, children []parser.Node) {
 				t.Helper()
 				ca := children[0].(*parser.Element).Attributes[0].(*parser.ConstantAttribute)
-				if !ca.SingleQuote {
-					t.Error("expected SingleQuote to be true for value containing double quote")
-				}
+				assert.True(t, ca.SingleQuote, "value contains a double quote")
 			},
 		},
 		{
@@ -127,9 +123,7 @@ func TestAttributes(t *testing.T) {
 			check: func(t *testing.T, children []parser.Node) {
 				t.Helper()
 				ca := children[0].(*parser.Element).Attributes[0].(*parser.ConstantAttribute)
-				if ca.SingleQuote {
-					t.Error("expected SingleQuote to be false for value without double quote")
-				}
+				assert.False(t, ca.SingleQuote, "value contains no double quote")
 			},
 		},
 		{
@@ -149,9 +143,7 @@ func TestAttributes(t *testing.T) {
 			check: func(t *testing.T, children []parser.Node) {
 				t.Helper()
 				ca := children[0].(*parser.Element).Attributes[0].(*parser.ConstantAttribute)
-				if ca.Value != `<script>&amp;` {
-					t.Errorf("got %q, expected %q", ca.Value, `<script>&amp;`)
-				}
+				assert.Equal(t, `<script>&amp;`, ca.Value)
 			},
 		},
 		{
@@ -181,12 +173,8 @@ func TestAttributes(t *testing.T) {
 				t.Helper()
 				first := children[0].(*parser.Element).Attributes[0].(*parser.ConstantAttribute)
 				second := children[1].(*parser.Element).Attributes[0].(*parser.ConstantAttribute)
-				if first.Value != "first" {
-					t.Errorf("first element: got %q, expected %q", first.Value, "first")
-				}
-				if second.Value != "second" {
-					t.Errorf("second element: got %q, expected %q", second.Value, "second")
-				}
+				assert.Equal(t, "first", first.Value)
+				assert.Equal(t, "second", second.Value)
 			},
 		},
 		{
@@ -218,12 +206,8 @@ func TestAttributes(t *testing.T) {
 				cond := children[0].(*parser.Element).Attributes[0].(*parser.ConditionalAttribute)
 				thenAttr := cond.Then[0].(*parser.ConstantAttribute)
 				elseAttr := cond.Else[0].(*parser.ConstantAttribute)
-				if thenAttr.Value != "then-class" {
-					t.Errorf("then branch: got %q, expected %q", thenAttr.Value, "then-class")
-				}
-				if elseAttr.Value != "else-class" {
-					t.Errorf("else branch: got %q, expected %q", elseAttr.Value, "else-class")
-				}
+				assert.Equal(t, "then-class", thenAttr.Value)
+				assert.Equal(t, "else-class", elseAttr.Value)
 			},
 		},
 		{
@@ -255,12 +239,8 @@ func TestAttributes(t *testing.T) {
 				t.Helper()
 				outer := children[0].(*parser.Element).Attributes[0].(*parser.ConstantAttribute)
 				inner := children[0].(*parser.Element).Children[0].(*parser.Element).Attributes[0].(*parser.ConstantAttribute)
-				if outer.Value != "outer" {
-					t.Errorf("outer: got %q, expected %q", outer.Value, "outer")
-				}
-				if inner.Value != "inner" {
-					t.Errorf("inner: got %q, expected %q", inner.Value, "inner")
-				}
+				assert.Equal(t, "outer", outer.Value)
+				assert.Equal(t, "inner", inner.Value)
 			},
 		},
 		{
@@ -284,9 +264,7 @@ func TestAttributes(t *testing.T) {
 			check: func(t *testing.T, children []parser.Node) {
 				t.Helper()
 				ca := children[0].(*parser.IfExpression).Then[0].(*parser.Element).Attributes[0].(*parser.ConstantAttribute)
-				if ca.Value != "conditional" {
-					t.Errorf("got %q, expected %q", ca.Value, "conditional")
-				}
+				assert.Equal(t, "conditional", ca.Value)
 			},
 		},
 		{
@@ -315,17 +293,11 @@ func TestAttributes(t *testing.T) {
 				t.Helper()
 				attrs := children[0].(*parser.Element).Attributes
 				ca0 := attrs[0].(*parser.ConstantAttribute)
-				if ca0.Value != "test" {
-					t.Errorf("optionC: got %q, expected %q", ca0.Value, "test")
-				}
+				assert.Equal(t, "test", ca0.Value, "optionC")
 				ca1 := attrs[1].(*parser.ConstantAttribute)
-				if ca1.Value != "handler()" {
-					t.Errorf("onMouseover: got %q, expected %q", ca1.Value, "handler()")
-				}
+				assert.Equal(t, "handler()", ca1.Value, "onMouseover")
 				ca2 := attrs[2].(*parser.ConstantAttribute)
-				if ca2.Value != "my-class" {
-					t.Errorf("CLASS: got %q, expected %q", ca2.Value, "my-class")
-				}
+				assert.Equal(t, "my-class", ca2.Value, "CLASS")
 			},
 		},
 		{
@@ -349,21 +321,15 @@ func TestAttributes(t *testing.T) {
 			check: func(t *testing.T, children []parser.Node) {
 				t.Helper()
 				ca := children[0].(*parser.Element).Attributes[0].(*parser.ConstantAttribute)
-				if ca.Value != "keep" {
-					t.Errorf("got %q, expected %q", ca.Value, "keep")
-				}
+				assert.Equal(t, "keep", ca.Value)
 			},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			batch := newPrettierBatch(tt.command)
-			if err := batch.AddAttributes(tt.children); err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if err := batch.Run(); err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			require.NoError(t, batch.AddAttributes(tt.children))
+			require.NoError(t, batch.Run())
 			if tt.check != nil {
 				tt.check(t, tt.children)
 			}

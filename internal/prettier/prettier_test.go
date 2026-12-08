@@ -5,30 +5,24 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"golang.org/x/tools/txtar"
 )
 
 func Test(t *testing.T) {
 	archive, err := txtar.ParseFile("testdata.txtar")
-	if err != nil {
-		t.Fatalf("failed to read testdata.txtar: %v", err)
-	}
+	require.NoError(t, err)
 	for i := 0; i < len(archive.Files)-1; i += 2 {
-		if archive.Files[i].Name != archive.Files[i+1].Name {
-			t.Fatalf("test archive is not in the expected format: file pair at index %d do not match: %q vs %q", i, archive.Files[i].Name, archive.Files[i+1].Name)
-		}
+		require.Equalf(t, archive.Files[i].Name, archive.Files[i+1].Name, "test archive file pair at index %d", i)
 		t.Run(archive.Files[i].Name, func(t *testing.T) {
 			inputData := archive.Files[i].Data
 			expectedData := archive.Files[i+1].Data
 			input := strings.TrimSpace(string(inputData))
 			expected := strings.TrimSpace(string(expectedData))
 			actual, err := Run(input, archive.Files[i].Name, DefaultCommand())
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if strings.TrimSpace(actual) != expected {
-				t.Errorf("Actual:\n%s\nExpected:\n%s", actual, expected)
-			}
+			require.NoError(t, err)
+			assert.Equal(t, expected, strings.TrimSpace(actual))
 		})
 	}
 }
@@ -49,9 +43,7 @@ func TestIsAvailable(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := IsAvailable(tt.command); got != tt.expected {
-				t.Errorf("IsAvailable(%q): got %v, expected %v", tt.command, got, tt.expected)
-			}
+			assert.Equalf(t, tt.expected, IsAvailable(tt.command), "IsAvailable(%q)", tt.command)
 		})
 	}
 }
@@ -124,10 +116,7 @@ func TestDefaultCommand(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := defaultCommand(tt.shell, tt.lookPath)
-			if got != tt.want {
-				t.Errorf("got %q, want %q", got, tt.want)
-			}
+			assert.Equal(t, tt.want, defaultCommand(tt.shell, tt.lookPath))
 		})
 	}
 }
@@ -186,17 +175,8 @@ func TestGetCommand(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cmd := getCommand(tt.goos, tt.shell, tt.command)
-			if cmd.Path != tt.wantPath {
-				t.Errorf("got path %q, want %q", cmd.Path, tt.wantPath)
-			}
-			if len(cmd.Args) != len(tt.wantArgs) {
-				t.Errorf("got %d args, want %d", len(cmd.Args), len(tt.wantArgs))
-			}
-			for i, arg := range cmd.Args {
-				if i < len(tt.wantArgs) && arg != tt.wantArgs[i] {
-					t.Errorf("arg %d: got %q, want %q", i, arg, tt.wantArgs[i])
-				}
-			}
+			assert.Equal(t, tt.wantPath, cmd.Path)
+			assert.Equal(t, tt.wantArgs, cmd.Args)
 		})
 	}
 }
