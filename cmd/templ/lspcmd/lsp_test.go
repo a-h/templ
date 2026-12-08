@@ -160,7 +160,7 @@ func TestCompletion(t *testing.T) {
 					return
 				}
 				msg, ok = test.assert(t, actual)
-				if !ok {
+				if ok {
 					break
 				}
 				time.Sleep(time.Millisecond * 500)
@@ -312,7 +312,7 @@ func TestHover(t *testing.T) {
 					return
 				}
 				msg, ok = test.assert(t, actual)
-				if !ok {
+				if ok {
 					break
 				}
 				time.Sleep(time.Millisecond * 500)
@@ -479,7 +479,7 @@ func TestReferences(t *testing.T) {
 					return
 				}
 				msg, ok = test.assert(t, actual)
-				if !ok {
+				if ok {
 					break
 				}
 				time.Sleep(time.Millisecond * 500)
@@ -608,7 +608,7 @@ func TestCodeAction(t *testing.T) {
 					return
 				}
 				msg, ok = test.assert(t, actual)
-				if !ok {
+				if ok {
 					break
 				}
 				time.Sleep(time.Millisecond * 500)
