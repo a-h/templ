@@ -8,6 +8,8 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestRenderScriptItems(t *testing.T) {
@@ -69,17 +71,11 @@ func TestRenderScriptItems(t *testing.T) {
 
 			// Render twice, reusing the same context so that there's a memory of which classes have been rendered.
 			ctx = templ.InitializeContext(ctx)
-			err := templ.RenderScriptItems(ctx, b, tt.toIgnore...)
-			if err != nil {
-				t.Fatalf("failed to render initial scripts: %v", err)
-			}
+			require.NoError(t, templ.RenderScriptItems(ctx, b, tt.toIgnore...), "initial scripts")
 
 			// Now render again to check that only the expected classes were rendered.
 			b.Reset()
-			err = templ.RenderScriptItems(ctx, b, tt.toRender...)
-			if err != nil {
-				t.Fatalf("failed to render scripts: %v", err)
-			}
+			require.NoError(t, templ.RenderScriptItems(ctx, b, tt.toRender...))
 
 			if diff := cmp.Diff(tt.expected, b.String()); diff != "" {
 				t.Error(diff)
@@ -95,10 +91,7 @@ func TestRenderScriptItemsWithNonce(t *testing.T) {
 		Name:     "s1",
 		Function: "function s1() { return 'hello1'; }",
 	}
-	err := templ.RenderScriptItems(ctx, b, s)
-	if err != nil {
-		t.Fatalf("failed to render scripts: %v", err)
-	}
+	require.NoError(t, templ.RenderScriptItems(ctx, b, s))
 	// Should include the escaped nonce attribute on the <script> tag.
 	expected := `<script nonce="test&#34;nonce">` + s.Function + `</script>`
 	if diff := cmp.Diff(expected, b.String()); diff != "" {
@@ -130,19 +123,13 @@ func TestRenderScriptItemsDeduplication(t *testing.T) {
 	t.Run("scripts without a function don't render a script element", func(t *testing.T) {
 		ctx := templ.InitializeContext(context.Background())
 		b := new(bytes.Buffer)
-		if err := templ.RenderScriptItems(ctx, b, empty); err != nil {
-			t.Fatalf("failed to render scripts: %v", err)
-		}
-		if b.Len() != 0 {
-			t.Errorf("expected no output, got %q", b.String())
-		}
+		require.NoError(t, templ.RenderScriptItems(ctx, b, empty))
+		assert.Empty(t, b.String())
 	})
 	t.Run("scripts without a function are skipped", func(t *testing.T) {
 		ctx := templ.InitializeContext(context.Background())
 		b := new(bytes.Buffer)
-		if err := templ.RenderScriptItems(ctx, b, empty, s1, empty); err != nil {
-			t.Fatalf("failed to render scripts: %v", err)
-		}
+		require.NoError(t, templ.RenderScriptItems(ctx, b, empty, s1, empty))
 		if diff := cmp.Diff(`<script>`+s1.Function+`</script>`, b.String()); diff != "" {
 			t.Error(diff)
 		}
@@ -152,12 +139,8 @@ func TestRenderScriptItemsDeduplication(t *testing.T) {
 		b := new(bytes.Buffer)
 		class := templ.ComponentCSSClass{ID: "same", Class: ".same{color:red}"}
 		script := templ.ComponentScript{Name: "same", Function: "function same() {}"}
-		if err := templ.RenderCSSItems(ctx, b, class); err != nil {
-			t.Fatalf("failed to render CSS: %v", err)
-		}
-		if err := templ.RenderScriptItems(ctx, b, script); err != nil {
-			t.Fatalf("failed to render scripts: %v", err)
-		}
+		require.NoError(t, templ.RenderCSSItems(ctx, b, class))
+		require.NoError(t, templ.RenderScriptItems(ctx, b, script))
 		expected := `<style type="text/css">` + string(class.Class) + `</style><script>` + script.Function + `</script>`
 		if diff := cmp.Diff(expected, b.String()); diff != "" {
 			t.Error(diff)
@@ -165,9 +148,7 @@ func TestRenderScriptItemsDeduplication(t *testing.T) {
 	})
 	t.Run("scripts that have already been rendered do not require allocations", func(t *testing.T) {
 		ctx := templ.InitializeContext(context.Background())
-		if err := templ.RenderScriptItems(ctx, io.Discard, s1, empty); err != nil {
-			t.Fatalf("failed to render scripts: %v", err)
-		}
+		require.NoError(t, templ.RenderScriptItems(ctx, io.Discard, s1, empty))
 		actualAllocs := testing.AllocsPerRun(4, func() {
 			if err := templ.RenderScriptItems(ctx, io.Discard, s1, empty); err != nil {
 				t.Fatalf("failed to render scripts: %v", err)
@@ -183,7 +164,5 @@ func TestJSExpression(t *testing.T) {
 	expected := "myJSFunction(\"StringValue\",123,event,1 + 2)"
 	actual := templ.SafeScriptInline("myJSFunction", "StringValue", 123, templ.JSExpression("event"), templ.JSExpression("1 + 2"))
 
-	if actual != expected {
-		t.Fatalf("TestJSExpression: expected %q, got %q", expected, actual)
-	}
+	require.Equal(t, expected, actual)
 }

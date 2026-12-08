@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
 )
 
 // Note: use of the RawEventHandler and JSFuncCall in ExpressionAttributes is tested in the parser package.
@@ -132,9 +133,7 @@ func TestJSFuncCall(t *testing.T) {
 			// Test rendering.
 			buf := new(bytes.Buffer)
 			err := actual.Render(context.Background(), buf)
-			if err != nil {
-				t.Error(err)
-			}
+			assert.NoError(t, err)
 			if diff := cmp.Diff(tt.expectedComponentOutput, buf.String()); diff != "" {
 				t.Error(diff)
 			}
@@ -229,9 +228,7 @@ func TestJSFunctionNameRegexp(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			actual := jsFunctionName.MatchString(tt.input)
-			if actual != tt.expected {
-				t.Errorf("expected %v, got %v", tt.expected, actual)
-			}
+			assert.Equal(t, tt.expected, actual)
 		})
 	}
 }

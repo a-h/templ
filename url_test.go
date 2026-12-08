@@ -3,6 +3,8 @@ package templ
 import (
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 type urlTest struct {
@@ -27,9 +29,7 @@ var urlTests = []urlTest{
 func testURL(t *testing.T, url string, expectSanitized bool) {
 	u := URL(url)
 	wasSanitized := u == FailedSanitizationURL
-	if expectSanitized != wasSanitized {
-		t.Errorf("expected sanitized=%v, got %v", expectSanitized, wasSanitized)
-	}
+	assert.Equal(t, expectSanitized, wasSanitized)
 }
 
 func TestURL(t *testing.T) {

@@ -1,6 +1,10 @@
 package safehtml
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
 
 func TestSanitizeCSS(t *testing.T) {
 	tests := []struct {
@@ -420,12 +424,8 @@ func TestSanitizeCSS(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			actualProperty, actualValue := SanitizeCSS(tt.inputProperty, tt.inputValue)
-			if actualProperty != tt.expectedProperty {
-				t.Errorf("%s: mismatched property - expected %q, actual %q", tt.name, tt.expectedProperty, actualProperty)
-			}
-			if actualValue != tt.expectedValue {
-				t.Errorf("%s: mismatched value - expected %q, actual %q", tt.name, tt.expectedValue, actualValue)
-			}
+			assert.Equal(t, tt.expectedProperty, actualProperty)
+			assert.Equal(t, tt.expectedValue, actualValue)
 		})
 	}
 }
