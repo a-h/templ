@@ -421,26 +421,36 @@ func Setup(gzipEncoding bool) (args TestArgs, teardown func(t *testing.T), err e
 	return args, teardown, err
 }
 
-func waitForURL(url string) (err error) {
-	var tries int
+func waitForURL(url string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 21*time.Second)
+	defer cancel()
+
+	ticker := time.NewTicker(50 * time.Millisecond)
+	defer ticker.Stop()
+
+	var lastErr error
 	for {
-		time.Sleep(time.Second)
-		if tries > 20 {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		if err != nil {
 			return err
 		}
-		tries++
-		var resp *http.Response
-		resp, err = http.Get(url)
+
+		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
-			fmt.Printf("failed to get %q: %v\n", url, err)
-			continue
+			lastErr = err
+		} else {
+			_ = resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				return nil
+			}
+			lastErr = fmt.Errorf("expected status code %d, got %d", http.StatusOK, resp.StatusCode)
 		}
-		if resp.StatusCode != http.StatusOK {
-			fmt.Printf("failed to get %q: %v\n", url, err)
-			err = fmt.Errorf("expected status code %d, got %d", http.StatusOK, resp.StatusCode)
-			continue
+
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("waiting for %s: %w", url, errors.Join(ctx.Err(), lastErr))
+		case <-ticker.C:
 		}
-		return nil
 	}
 }
 
