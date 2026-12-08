@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/a-h/templ/internal/htmlfind"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"golang.org/x/net/html"
 )
 
@@ -21,16 +23,10 @@ func TestFind(t *testing.T) {
 			input: "<div><p>hello</p></div>",
 			find:  htmlfind.Element("p"),
 			assert: func(t *testing.T, nodes []*html.Node) {
-				if len(nodes) != 1 {
-					t.Fatalf("expected 1 node, got %d", len(nodes))
-				}
+				require.Len(t, nodes, 1)
 				n := nodes[0]
-				if n.Data != "p" {
-					t.Errorf("expected p, got %s", n.Data)
-				}
-				if n.FirstChild.Data != "hello" {
-					t.Errorf("expected hello, got %s", n.FirstChild.Data)
-				}
+				assert.Equal(t, "p", n.Data)
+				assert.Equal(t, "hello", n.FirstChild.Data)
 			},
 		},
 		{
@@ -42,16 +38,10 @@ func TestFind(t *testing.T) {
 				</div>`,
 			find: htmlfind.Element("div", htmlfind.Attr("class", "b")),
 			assert: func(t *testing.T, nodes []*html.Node) {
-				if len(nodes) != 1 {
-					t.Fatalf("expected 1 node, got %d", len(nodes))
-				}
+				require.Len(t, nodes, 1)
 				n := nodes[0]
-				if n.Data != "div" {
-					t.Errorf("expected div, got %s", n.Data)
-				}
-				if n.Attr[0].Val != "b" {
-					t.Errorf("expected b, got %s", n.Attr[0].Val)
-				}
+				assert.Equal(t, "div", n.Data)
+				assert.Equal(t, "b", n.Attr[0].Val)
 			},
 		},
 		{
@@ -69,19 +59,11 @@ func TestFind(t *testing.T) {
 			</div>`,
 			find: htmlfind.Element("div", htmlfind.Attr("class", "b")),
 			assert: func(t *testing.T, nodes []*html.Node) {
-				if len(nodes) != 2 {
-					t.Fatalf("expected 2 nodes, got %d", len(nodes))
-				}
+				require.Len(t, nodes, 2)
 				for _, n := range nodes {
-					if n.Data != "div" {
-						t.Errorf("expected div, got %s", n.Data)
-					}
-					if n.Attr[0].Val != "b" {
-						t.Errorf("expected b, got %s", n.Attr[0].Val)
-					}
-					if strings.TrimSpace(n.FirstChild.Data) != "Content A" && strings.TrimSpace(n.FirstChild.Data) != "Content B" {
-						t.Errorf("expected Content A or Content B, got %s", n.FirstChild.Data)
-					}
+					assert.Equal(t, "div", n.Data)
+					assert.Equal(t, "b", n.Attr[0].Val)
+					assert.Contains(t, []string{"Content A", "Content B"}, strings.TrimSpace(n.FirstChild.Data))
 				}
 			},
 		},
@@ -91,12 +73,8 @@ func TestFind(t *testing.T) {
 			t.Parallel()
 			r := strings.NewReader(tt.input)
 			results, err := htmlfind.AllReader(r, tt.find)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if tt.assert == nil {
-				t.Fatalf("no assertion provided")
-			}
+			require.NoError(t, err)
+			require.NotNil(t, tt.assert, "no assertion provided")
 			tt.assert(t, results)
 		})
 	}
@@ -107,9 +85,7 @@ func TestFind(t *testing.T) {
 			return n.Data == "p"
 		}
 		_, err := htmlfind.AllReader(r, finder)
-		if err != errFailedToRead {
-			t.Fatalf("expected an error, got %v", err)
-		}
+		require.Same(t, errFailedToRead, err)
 	})
 }
 

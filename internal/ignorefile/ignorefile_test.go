@@ -4,6 +4,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestParse(t *testing.T) {
@@ -36,20 +39,12 @@ func TestParse(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), ".templignore")
-			if err := os.WriteFile(path, []byte(tt.content), 0644); err != nil {
-				t.Fatalf("failed to write test file: %v", err)
-			}
+			require.NoError(t, os.WriteFile(path, []byte(tt.content), 0644))
 			got, err := Parse(path)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if len(got) != len(tt.expected) {
-				t.Fatalf("got %d patterns, expected %d", len(got), len(tt.expected))
-			}
+			require.NoError(t, err)
+			require.Len(t, got, len(tt.expected))
 			for i := range got {
-				if got[i] != tt.expected[i] {
-					t.Errorf("pattern %d: got %q, expected %q", i, got[i], tt.expected[i])
-				}
+				assert.Equalf(t, tt.expected[i], got[i], "pattern %d", i)
 			}
 		})
 	}
@@ -57,12 +52,8 @@ func TestParse(t *testing.T) {
 
 func TestParseMissingFile(t *testing.T) {
 	got, err := Parse(filepath.Join(t.TempDir(), "nonexistent"))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got != nil {
-		t.Fatalf("expected nil patterns, got %v", got)
-	}
+	require.NoError(t, err)
+	require.Nil(t, got)
 }
 
 func TestMatches(t *testing.T) {
@@ -117,10 +108,7 @@ func TestMatches(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := tt.patterns.Matches(tt.path)
-			if got != tt.expected {
-				t.Errorf("got %v, expected %v", got, tt.expected)
-			}
+			assert.Equal(t, tt.expected, tt.patterns.Matches(tt.path))
 		})
 	}
 }
@@ -128,27 +116,15 @@ func TestMatches(t *testing.T) {
 func TestShouldSkipFunc(t *testing.T) {
 	t.Run("missing file returns a function that never skips", func(t *testing.T) {
 		skip, err := ShouldSkipFunc(t.TempDir(), ".templignore_fmt")
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if skip("anything") {
-			t.Error("expected skip to return false")
-		}
+		require.NoError(t, err)
+		assert.False(t, skip("anything"))
 	})
 	t.Run("existing file returns a function that matches patterns", func(t *testing.T) {
 		dir := t.TempDir()
-		if err := os.WriteFile(filepath.Join(dir, ".templignore_fmt"), []byte("generator/test-*\n"), 0644); err != nil {
-			t.Fatalf("failed to write test file: %v", err)
-		}
+		require.NoError(t, os.WriteFile(filepath.Join(dir, ".templignore_fmt"), []byte("generator/test-*\n"), 0644))
 		skip, err := ShouldSkipFunc(dir, ".templignore_fmt")
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if !skip("generator/test-foo") {
-			t.Error("expected skip to return true for matching path")
-		}
-		if skip("generator/real-code") {
-			t.Error("expected skip to return false for non-matching path")
-		}
+		require.NoError(t, err)
+		assert.True(t, skip("generator/test-foo"))
+		assert.False(t, skip("generator/real-code"))
 	})
 }

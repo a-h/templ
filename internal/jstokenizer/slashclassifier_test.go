@@ -1,6 +1,10 @@
 package jstokenizer
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
 
 func TestSlashClassifierDecidesWhetherASlashStartsARegexp(t *testing.T) {
 	tests := []struct {
@@ -116,9 +120,7 @@ func TestSlashClassifierDecidesWhetherASlashStartsARegexp(t *testing.T) {
 			for _, token := range tt.tokens {
 				classifier.Record(token)
 			}
-			if classifier.RegexpAllowed != tt.expected {
-				t.Errorf("expected RegexpAllowed to be %v, got %v", tt.expected, classifier.RegexpAllowed)
-			}
+			assert.Equal(t, tt.expected, classifier.RegexpAllowed)
 		})
 	}
 }
@@ -192,9 +194,7 @@ func TestSlashClassifierReportsAmbiguousSlashes(t *testing.T) {
 			for _, token := range tt.tokens {
 				classifier.Record(token)
 			}
-			if classifier.IsAmbiguous() != tt.expected {
-				t.Errorf("expected IsAmbiguous to return %v, got %v", tt.expected, classifier.IsAmbiguous())
-			}
+			assert.Equal(t, tt.expected, classifier.IsAmbiguous())
 		})
 	}
 }
