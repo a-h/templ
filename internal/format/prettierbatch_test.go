@@ -9,6 +9,7 @@ import (
 	"github.com/a-h/templ/internal/prettier"
 	parser "github.com/a-h/templ/parser/v2"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/require"
 	nethtml "golang.org/x/net/html"
 )
 
@@ -50,9 +51,8 @@ func TestPrettierBatchStartsPrettierOncePerFile(t *testing.T) {
 				PrettierCommand:  "echo x >> " + countFile + "; " + prettier.DefaultCommand(),
 				PrettierRequired: true,
 			}
-			if _, _, err := Templ([]byte(tt.src), "", config); err != nil {
-				t.Fatalf("failed to format: %v", err)
-			}
+			_, _, err := Templ([]byte(tt.src), "", config)
+			require.NoError(t, err)
 			count, err := os.ReadFile(countFile)
 			if err != nil && !os.IsNotExist(err) {
 				t.Fatalf("failed to read count file: %v", err)
@@ -76,9 +76,7 @@ func TestPrettierBatchFormatsAttributesScriptsAndStylesTogether(t *testing.T) {
 		"templ B() {\n\t<style>\n\t\tp {\n\t\t\tmargin: 0;\n\t\t}\n\t</style>\n\t<script>\n\t\tlet y = 2;\n\t</script>\n}\n"
 
 	actual, _, err := Templ([]byte(src), "", Config{PrettierRequired: true})
-	if err != nil {
-		t.Fatalf("failed to format: %v", err)
-	}
+	require.NoError(t, err)
 	if diff := cmp.Diff(expected, string(actual)); diff != "" {
 		t.Errorf("unexpected output (-expected +got):\n%s", diff)
 	}
@@ -100,9 +98,7 @@ func TestPrettierBatchLeavesElementsUnchangedWhenPrettierOutputMatchesInput(t *t
 			batch := newPrettierBatch("cat")
 			batch.AddScriptElement(script, tt.depth)
 			batch.AddStyleElement(style, tt.depth)
-			if err := batch.Run(); err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			require.NoError(t, batch.Run())
 			expected := []parser.ScriptContents{parser.NewScriptContentsScriptCode(content)}
 			if diff := cmp.Diff(expected, script.Contents); diff != "" {
 				t.Errorf("unexpected script contents (-expected +got):\n%s", diff)
@@ -162,9 +158,7 @@ func TestFindEntryNodes(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			doc, err := nethtml.Parse(strings.NewReader(tt.html))
-			if err != nil {
-				t.Fatalf("failed to parse HTML: %v", err)
-			}
+			require.NoError(t, err, "failed to parse HTML")
 			entryNodes, err := findEntryNodes(doc, scriptIDKey, tt.entryCount)
 			var actualError string
 			if err != nil {
@@ -176,9 +170,7 @@ func TestFindEntryNodes(t *testing.T) {
 			var actualIDs []string
 			for _, n := range entryNodes {
 				id, ok := getAttr(n, "id")
-				if !ok {
-					t.Fatalf("entry node has no id attribute")
-				}
+				require.True(t, ok, "entry node has no id attribute")
 				actualIDs = append(actualIDs, id)
 			}
 			if diff := cmp.Diff(tt.expectedIDs, actualIDs); diff != "" {
