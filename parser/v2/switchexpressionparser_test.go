@@ -5,6 +5,8 @@ import (
 
 	"github.com/a-h/parse"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestSwitchExpressionParser(t *testing.T) {
@@ -544,12 +546,8 @@ default:
 		t.Run(tt.name, func(t *testing.T) {
 			input := parse.NewInput([]byte(tt.input))
 			actual, matched, err := switchExpression.Parse(input)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if !matched {
-				t.Fatalf("unexpected failure for input %q", tt.input)
-			}
+			require.NoError(t, err)
+			require.Truef(t, matched, "unexpected failure for input %q", tt.input)
 			if diff := cmp.Diff(tt.expected, actual); diff != "" {
 				t.Error(diff)
 			}
@@ -561,32 +559,18 @@ func TestIncompleteSwitch(t *testing.T) {
 	t.Run("no opening brace", func(t *testing.T) {
 		input := parse.NewInput([]byte(`switch with no brace`))
 		_, matched, err := switchExpression.Parse(input)
-		if err == nil {
-			t.Fatal("expected an error, got nil")
-		}
-		if !matched {
-			t.Fatal("expected a match, because we started with the text 'switch'")
-		}
+		require.Error(t, err)
+		require.True(t, matched)
 		pe, isParseError := err.(parse.ParseError)
-		if !isParseError {
-			t.Fatalf("expected a parse error, got %T", err)
-		}
-		if pe.Msg != "switch: "+unterminatedMissingCurly {
-			t.Errorf("unexpected error: %v", err)
-		}
-		if pe.Pos.Line != 0 {
-			t.Errorf("unexpected line: %d", pe.Pos.Line)
-		}
+		require.Truef(t, isParseError, "expected a parse error, got %T", err)
+		assert.Equal(t, "switch: "+unterminatedMissingCurly, pe.Msg)
+		assert.Zero(t, pe.Pos.Line)
 	})
 	t.Run("capitalised Switch", func(t *testing.T) {
 		input := parse.NewInput([]byte(`Switch with no brace`))
 		_, matched, err := switchExpression.Parse(input)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if matched {
-			t.Fatal("expected a non match")
-		}
+		require.NoError(t, err)
+		require.False(t, matched)
 	})
 }
 
@@ -598,19 +582,11 @@ func TestSwitchWithImproperCaseFallthrough(t *testing.T) {
 		{ "B" }
 }`))
 	_, matched, err := switchExpression.Parse(input)
-	if err == nil {
-		t.Fatal("expected an error, got nil")
-	}
-	if !matched {
-		t.Fatal("expected a match, because we started with the text 'switch'")
-	}
+	require.Error(t, err)
+	require.True(t, matched)
 	pe, isParseError := err.(parse.ParseError)
-	if !isParseError {
-		t.Fatalf("expected a parse error, got %T", err)
-	}
-	if pe.Msg != "expected newline after fallthrough" {
-		t.Errorf("unexpected error: %v", err)
-	}
+	require.Truef(t, isParseError, "expected a parse error, got %T", err)
+	assert.Equal(t, "expected newline after fallthrough", pe.Msg)
 }
 
 func TestSwitchWithNonTerminalFallthrough(t *testing.T) {
@@ -622,19 +598,11 @@ func TestSwitchWithNonTerminalFallthrough(t *testing.T) {
 		{ "B" }
 }`))
 	_, matched, err := switchExpression.Parse(input)
-	if err == nil {
-		t.Fatal("expected an error, got nil")
-	}
-	if !matched {
-		t.Fatal("expected a match, because we started with the text 'switch'")
-	}
+	require.Error(t, err)
+	require.True(t, matched)
 	pe, isParseError := err.(parse.ParseError)
-	if !isParseError {
-		t.Fatalf("expected a parse error, got %T", err)
-	}
-	if pe.Msg != fallthroughMustBeLastInCaseError {
-		t.Errorf("unexpected error: %v", err)
-	}
+	require.Truef(t, isParseError, "expected a parse error, got %T", err)
+	assert.Equal(t, fallthroughMustBeLastInCaseError, pe.Msg)
 }
 
 func TestSwitchWithFallthroughInFinalCase(t *testing.T) {
@@ -645,17 +613,9 @@ func TestSwitchWithFallthroughInFinalCase(t *testing.T) {
 		fallthrough
 }`))
 	_, matched, err := switchExpression.Parse(input)
-	if err == nil {
-		t.Fatal("expected an error, got nil")
-	}
-	if !matched {
-		t.Fatal("expected a match, because we started with the text 'switch'")
-	}
+	require.Error(t, err)
+	require.True(t, matched)
 	pe, isParseError := err.(parse.ParseError)
-	if !isParseError {
-		t.Fatalf("expected a parse error, got %T", err)
-	}
-	if pe.Msg != fallthroughInLastCaseError {
-		t.Errorf("unexpected error: %v", err)
-	}
+	require.Truef(t, isParseError, "expected a parse error, got %T", err)
+	assert.Equal(t, fallthroughInLastCaseError, pe.Msg)
 }

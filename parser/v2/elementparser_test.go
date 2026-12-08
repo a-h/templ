@@ -6,6 +6,8 @@ import (
 
 	"github.com/a-h/parse"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type attributeTest[T any] struct {
@@ -883,12 +885,8 @@ if test {` + " " + `
 		t.Run(tt.name, func(t *testing.T) {
 			input := parse.NewInput([]byte(tt.input))
 			result, matched, err := tt.parser.Parse(input)
-			if err != nil {
-				t.Error(err)
-			}
-			if !matched {
-				t.Errorf("failed to parse at %v", input.Position())
-			}
+			assert.NoError(t, err)
+			assert.Truef(t, matched, "failed to parse at %v", input.Position())
 			if diff := cmp.Diff(tt.expected, result); diff != "" {
 				t.Error(diff)
 			}
@@ -900,12 +898,8 @@ func TestVoidElementCloserParser(t *testing.T) {
 	t.Run("all void elements are parsed", func(t *testing.T) {
 		for _, input := range voidElementCloseTags {
 			_, matched, err := voidElementCloser.Parse(parse.NewInput([]byte(input)))
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if !matched {
-				t.Fatalf("failed to parse %q", input)
-			}
+			require.NoError(t, err)
+			require.Truef(t, matched, "failed to parse %q", input)
 		}
 	})
 }
@@ -2906,12 +2900,8 @@ func TestElementParser(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			input := parse.NewInput([]byte(tt.input))
 			result, matched, err := element.Parse(input)
-			if err != nil {
-				t.Fatalf("parser error: %v", err)
-			}
-			if !matched {
-				t.Fatalf("failed to parse at %d", input.Index())
-			}
+			require.NoError(t, err)
+			require.Truef(t, matched, "failed to parse at %d", input.Index())
 			if diff := cmp.Diff(tt.expected, result); diff != "" {
 				t.Error(diff)
 			}
@@ -2983,12 +2973,8 @@ func TestBigElement(t *testing.T) {
 	sb.WriteString(strings.Repeat("a", 16384))
 	sb.WriteString("</div>")
 	_, matched, err := element.Parse(parse.NewInput([]byte(sb.String())))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !matched {
-		t.Errorf("unexpected failure to parse")
-	}
+	require.NoError(t, err)
+	assert.True(t, matched)
 }
 
 func FuzzElement(f *testing.F) {
@@ -3057,16 +3043,10 @@ func TestElementFormatting(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			input := parse.NewInput([]byte(tt.input))
 			result, matched, err := element.Parse(input)
-			if err != nil {
-				t.Fatalf("parser error: %v", err)
-			}
-			if !matched {
-				t.Fatalf("failed to parse at %d", input.Index())
-			}
+			require.NoError(t, err)
+			require.Truef(t, matched, "failed to parse at %d", input.Index())
 			formatted := new(strings.Builder)
-			if err = result.Write(formatted, 0); err != nil {
-				t.Fatalf("failed to format: %v", err)
-			}
+			require.NoError(t, result.Write(formatted, 0))
 			if diff := cmp.Diff(tt.expected, formatted.String()); diff != "" {
 				t.Error(diff)
 			}

@@ -6,6 +6,8 @@ import (
 
 	"github.com/a-h/parse"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // Test data.
@@ -37,13 +39,9 @@ func TestSourceMapPosition(t *testing.T) {
 	// Test that out of bounds requests don't return results.
 	t.Run("out of bounds", func(t *testing.T) {
 		actualTarget, ok := sm.TargetPositionFromSource(20, 10)
-		if ok {
-			t.Errorf("searching for a source position that's not in the map should not result in a target position, but got %v", actualTarget)
-		}
+		assert.Falsef(t, ok, "unexpected target position %v for an unmapped source position", actualTarget)
 		actualSource, ok := sm.SourcePositionFromTarget(20, 10)
-		if ok {
-			t.Errorf("searching for a target position that's not in the map should not result in a source position, but got %v", actualSource)
-		}
+		assert.Falsef(t, ok, "unexpected source position %v for an unmapped target position", actualSource)
 	})
 
 	var tests = []struct {
@@ -137,9 +135,7 @@ func TestSourceMapPosition(t *testing.T) {
 			sm := NewSourceMap()
 			tt.setup(sm)
 			actualTarget, ok := sm.TargetPositionFromSource(uint32(tt.source.Line), uint32(tt.source.Col))
-			if !ok {
-				t.Errorf("TargetPositionFromSource: expected result from source %v, got no results", tt.source)
-			}
+			assert.Truef(t, ok, "expected target position for source %v", tt.source)
 			if diff := cmp.Diff(tt.target, actualTarget); diff != "" {
 				lines := keys(sm.SourceLinesToTarget)
 				slices.Sort(lines)
@@ -151,9 +147,7 @@ func TestSourceMapPosition(t *testing.T) {
 				t.Error("TargetPositionFromSource\n\n" + diff)
 			}
 			actualSource, ok := sm.SourcePositionFromTarget(actualTarget.Line, actualTarget.Col)
-			if !ok {
-				t.Fatalf("SourcePositionFromTarget: expected result, got no results")
-			}
+			require.True(t, ok, "expected source position for target")
 			if diff := cmp.Diff(tt.source, actualSource); diff != "" {
 				t.Error("SourcePositionFromTarget\n\n" + diff)
 			}

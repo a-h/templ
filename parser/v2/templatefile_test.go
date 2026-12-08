@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestTemplateFileParser(t *testing.T) {
@@ -14,12 +16,7 @@ func TestTemplateFileParser(t *testing.T) {
 		input := `{% package templates %}
 `
 		_, err := ParseString(input)
-		if err == nil {
-			t.Error("expected ErrLegacyFileFormat, got nil")
-		}
-		if err != ErrLegacyFileFormat {
-			t.Errorf("expected ErrLegacyFileFormat, got %v", err)
-		}
+		assert.Truef(t, err == ErrLegacyFileFormat, "expected ErrLegacyFileFormat, got %v", err)
 	})
 	t.Run("but can accept a package expression, if one is provided", func(t *testing.T) {
 		input := `package goof
@@ -28,15 +25,9 @@ templ Hello() {
 	Hello
 }`
 		tf, err := ParseString(input)
-		if err != nil {
-			t.Fatalf("failed to parse template, with t.Fatalf(parser %v", err)
-		}
-		if len(tf.Nodes) != 1 {
-			t.Errorf("expected 2 nodes, got %+v", tf.Nodes)
-		}
-		if tf.Package.Expression.Value != "package goof" {
-			t.Errorf("expected \"goof\", got %q", tf.Package.Expression.Value)
-		}
+		require.NoError(t, err)
+		assert.Len(t, tf.Nodes, 1)
+		assert.Equal(t, "package goof", tf.Package.Expression.Value)
 	})
 	t.Run("can start with comments", func(t *testing.T) {
 		input := `// Example comment.
@@ -46,12 +37,8 @@ templ Hello() {
 	Hello
 }`
 		tf, err := ParseString(input)
-		if err != nil {
-			t.Fatalf("failed to parse template, with t.Fatalf(parser %v", err)
-		}
-		if len(tf.Nodes) != 1 {
-			t.Errorf("expected 2 node, got %d nodes with content %+v", len(tf.Nodes), tf.Nodes)
-		}
+		require.NoError(t, err)
+		assert.Len(t, tf.Nodes, 1)
 	})
 	t.Run("template files can end with Go expressions", func(t *testing.T) {
 		input := `package goof
@@ -65,9 +52,7 @@ templ Hello() {
 const y = "456"
 `
 		tf, err := ParseString(input)
-		if err != nil {
-			t.Fatalf("failed to parse template, with t.Fatalf(parser %v", err)
-		}
+		require.NoError(t, err)
 		if len(tf.Nodes) != 3 {
 			var nodeTypes []string
 			for _, n := range tf.Nodes {
@@ -79,16 +64,12 @@ const y = "456"
 		if !isGoExpression {
 			t.Errorf("0: expected expression, got %t", tf.Nodes[2])
 		}
-		if expr.Expression.Value != `const x = "123"` {
-			t.Errorf("0: unexpected expression: %q", expr.Expression.Value)
-		}
+		assert.Equal(t, `const x = "123"`, expr.Expression.Value, "first expression")
 		expr, isGoExpression = tf.Nodes[2].(*TemplateFileGoExpression)
 		if !isGoExpression {
 			t.Errorf("2: expected expression, got %t", tf.Nodes[2])
 		}
-		if expr.Expression.Value != `const y = "456"` {
-			t.Errorf("2: unexpected expression: %q", expr.Expression.Value)
-		}
+		assert.Equal(t, `const y = "456"`, expr.Expression.Value, "second expression")
 	})
 	t.Run("template files can end with string literals", func(t *testing.T) {
 		input := `package goof
@@ -101,9 +82,7 @@ templ Hello() {
 
 const y = ` + "`456`"
 		tf, err := ParseString(input)
-		if err != nil {
-			t.Fatalf("failed to parse template, with t.Fatalf(parser %v", err)
-		}
+		require.NoError(t, err)
 		if len(tf.Nodes) != 3 {
 			var nodeTypes []string
 			for _, n := range tf.Nodes {
@@ -115,16 +94,12 @@ const y = ` + "`456`"
 		if !isGoExpression {
 			t.Errorf("0: expected expression, got %t", tf.Nodes[2])
 		}
-		if expr.Expression.Value != `const x = "123"` {
-			t.Errorf("0: unexpected expression: %q", expr.Expression.Value)
-		}
+		assert.Equal(t, `const x = "123"`, expr.Expression.Value, "first expression")
 		expr, isGoExpression = tf.Nodes[2].(*TemplateFileGoExpression)
 		if !isGoExpression {
 			t.Errorf("2: expected expression, got %t", tf.Nodes[2])
 		}
-		if expr.Expression.Value != "const y = `456`" {
-			t.Errorf("2: unexpected expression: %q", expr.Expression.Value)
-		}
+		assert.Equal(t, "const y = `456`", expr.Expression.Value, "second expression")
 	})
 	// https://github.com/a-h/templ/issues/505
 	t.Run("template files can contain go expressions followed by multiline templates", func(t *testing.T) {
@@ -137,9 +112,7 @@ templ template(
 ) {
 }`
 		tf, err := ParseString(input)
-		if err != nil {
-			t.Fatalf("failed to parse template, with t.Fatalf(parser %v", err)
-		}
+		require.NoError(t, err)
 		if len(tf.Nodes) != 2 {
 			var nodeTypes []string
 			for _, n := range tf.Nodes {
@@ -151,9 +124,7 @@ templ template(
 		if !isGoExpression {
 			t.Errorf("0: expected expression, got %t", tf.Nodes[2])
 		}
-		if expr.Expression.Value != `var a = "a"` {
-			t.Errorf("0: unexpected expression: %q", expr.Expression.Value)
-		}
+		assert.Equal(t, `var a = "a"`, expr.Expression.Value)
 		_, isGoExpression = tf.Nodes[1].(*HTMLTemplate)
 		if !isGoExpression {
 			t.Errorf("2: expected expression, got %t", tf.Nodes[2])
@@ -165,16 +136,10 @@ templ template(
 templ Hello(name string) {
   if nam`
 		tf, err := ParseString(input)
-		if err == nil {
-			t.Fatalf("expected error, because the file is not valid, got nil")
-		}
-		if len(tf.Nodes) != 1 {
-			t.Fatalf("expected 1 node, got %d nodes", len(tf.Nodes))
-		}
+		require.Error(t, err)
+		require.Len(t, tf.Nodes, 1)
 		hello, ok := tf.Nodes[0].(*HTMLTemplate)
-		if !ok {
-			t.Fatalf("expected HTML template, but was %T", tf.Nodes[0])
-		}
+		require.Truef(t, ok, "expected HTML template, got %T", tf.Nodes[0])
 		// Expect the range of the HTML template to be from `templ Hello` to the end of the input.
 		expectedRange := Range{
 			From: Position{Index: int64(len("package main\n\n")), Line: 2, Col: 0},
@@ -184,19 +149,10 @@ templ Hello(name string) {
 			t.Errorf("expected range %v, got %v\n%s", expectedRange, hello.Range, diff)
 		}
 		// Inside Hello, we expect an if expression.
-		if len(hello.Children) == 0 {
-			t.Fatalf("expected to find children, but didn't")
-		}
-		if len(hello.Children) != 2 {
-			t.Fatalf("expected 2 children (whitespace, if), got %d", len(hello.Children))
-		}
+		require.Len(t, hello.Children, 2, "expected whitespace and an if expression")
 		ie, ok := hello.Children[1].(*IfExpression)
-		if !ok {
-			t.Fatalf("expected if expression, but was %T", hello.Children[0])
-		}
-		if ie.Expression.Value != "nam" {
-			t.Errorf("expected Go expression %q, got %q", "nam", ie.Expression.Value)
-		}
+		require.Truef(t, ok, "expected if expression, got %T", hello.Children[0])
+		assert.Equal(t, "nam", ie.Expression.Value)
 		expectedIfExpressionRange := Range{
 			From: Position{Index: 46, Line: 3, Col: 5},
 			To:   Position{Index: 49, Line: 3, Col: 8},
@@ -237,9 +193,7 @@ func TestDefaultPackageName(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			actual := getDefaultPackageName(tt.input)
-			if actual != tt.expected {
-				t.Errorf("expected %q got %q", tt.expected, actual)
-			}
+			assert.Equal(t, tt.expected, actual)
 		})
 	}
 }
@@ -256,9 +210,7 @@ func TestTemplateFileParserLargeFileWithManyTemplates(t *testing.T) {
 	}
 
 	_, err := ParseString(sb.String())
-	if err != nil {
-		t.Fatalf("expected large template file to parse: %v", err)
-	}
+	require.NoError(t, err)
 }
 
 func TestTemplateFileParserLargeFileWithManyIfExpressions(t *testing.T) {

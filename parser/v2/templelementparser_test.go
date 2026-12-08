@@ -5,6 +5,7 @@ import (
 
 	"github.com/a-h/parse"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/require"
 )
 
 func TestTemplElementExpressionParser(t *testing.T) {
@@ -583,12 +584,8 @@ func TestTemplElementExpressionParser(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			input := parse.NewInput([]byte(tt.input))
 			actual, matched, err := templElementExpression.Parse(input)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if !matched {
-				t.Fatalf("unexpected failure for input %q", tt.input)
-			}
+			require.NoError(t, err)
+			require.Truef(t, matched, "unexpected failure for input %q", tt.input)
 			if diff := cmp.Diff(tt.expected, actual); diff != "" {
 				t.Error(diff)
 			}
@@ -618,12 +615,8 @@ func TestTemplElementExpressionParserFailures(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			input := parse.NewInput([]byte(tt.input))
 			_, matched, err := templElementExpression.Parse(input)
-			if err == nil {
-				t.Fatalf("expected an error")
-			}
-			if !matched {
-				t.Fatalf("although we got an error, we did find a templ element, because the text started with @")
-			}
+			require.Error(t, err)
+			require.True(t, matched)
 		})
 	}
 }
