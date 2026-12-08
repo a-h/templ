@@ -22,6 +22,8 @@ import (
 	"github.com/a-h/templ/lsp/protocol"
 	"github.com/a-h/templ/lsp/uri"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestCompletion(t *testing.T) {
@@ -39,15 +41,12 @@ func TestCompletion(t *testing.T) {
 	}()
 
 	ctx, appDir, _, server, teardown, err := Setup(ctx, log, Arguments{})
-	if err != nil {
-		t.Fatalf("failed to setup test: %v", err)
-	}
+	require.NoError(t, err)
 	defer teardown(t)
 	defer cancel()
 
 	templFile, err := os.ReadFile(appDir + "/templates.templ")
-	if err != nil {
-		t.Errorf("failed to read file %q: %v", appDir+"/templates.templ", err)
+	if !assert.NoError(t, err) {
 		return
 	}
 	err = server.DidOpen(ctx, &protocol.DidOpenTextDocumentParams{
@@ -58,8 +57,7 @@ func TestCompletion(t *testing.T) {
 			Text:       string(templFile),
 		},
 	})
-	if err != nil {
-		t.Errorf("failed to register open file: %v", err)
+	if !assert.NoError(t, err, "failed to register open file") {
 		return
 	}
 	log.Info("Calling completion")
@@ -130,8 +128,7 @@ func TestCompletion(t *testing.T) {
 					},
 				},
 			})
-			if err != nil {
-				t.Errorf("failed to change file: %v", err)
+			if !assert.NoError(t, err, "failed to change file") {
 				return
 			}
 
@@ -155,8 +152,7 @@ func TestCompletion(t *testing.T) {
 						},
 					},
 				})
-				if err != nil {
-					t.Errorf("failed to get completion: %v", err)
+				if !assert.NoError(t, err, "failed to get completion") {
 					return
 				}
 				msg, ok = test.assert(t, actual)
@@ -165,9 +161,7 @@ func TestCompletion(t *testing.T) {
 				}
 				time.Sleep(time.Millisecond * 500)
 			}
-			if !ok {
-				t.Error(msg)
-			}
+			assert.True(t, ok, msg)
 		})
 	}
 	log.Info("Completed test")
@@ -188,16 +182,12 @@ func TestHover(t *testing.T) {
 	}()
 
 	ctx, appDir, _, server, teardown, err := Setup(ctx, log, Arguments{})
-	if err != nil {
-		t.Fatalf("failed to setup test: %v", err)
-	}
+	require.NoError(t, err)
 	defer teardown(t)
 	defer cancel()
 
 	templFile, err := os.ReadFile(appDir + "/templates.templ")
-	if err != nil {
-		t.Fatalf("failed to read file %q: %v", appDir+"/templates.templ", err)
-	}
+	require.NoError(t, err)
 	err = server.DidOpen(ctx, &protocol.DidOpenTextDocumentParams{
 		TextDocument: protocol.TextDocumentItem{
 			URI:        uri.URI("file://" + appDir + "/templates.templ"),
@@ -206,8 +196,7 @@ func TestHover(t *testing.T) {
 			Text:       string(templFile),
 		},
 	})
-	if err != nil {
-		t.Errorf("failed to register open file: %v", err)
+	if !assert.NoError(t, err, "failed to register open file") {
 		return
 	}
 	log.Info("Calling hover")
@@ -282,8 +271,7 @@ func TestHover(t *testing.T) {
 					},
 				},
 			})
-			if err != nil {
-				t.Errorf("failed to change file: %v", err)
+			if !assert.NoError(t, err, "failed to change file") {
 				return
 			}
 
@@ -292,9 +280,7 @@ func TestHover(t *testing.T) {
 			var msg string
 			for range 3 {
 				lspCharIndex, err := runeIndexToUTF8ByteIndex(test.replacement, len(test.cursor)-1)
-				if err != nil {
-					t.Error(err)
-				}
+				assert.NoError(t, err)
 				actual, err := server.Hover(ctx, &protocol.HoverParams{
 					TextDocumentPositionParams: protocol.TextDocumentPositionParams{
 						TextDocument: protocol.TextDocumentIdentifier{
@@ -307,8 +293,7 @@ func TestHover(t *testing.T) {
 						},
 					},
 				})
-				if err != nil {
-					t.Errorf("failed to hover: %v", err)
+				if !assert.NoError(t, err, "failed to hover") {
 					return
 				}
 				msg, ok = test.assert(t, actual)
@@ -317,9 +302,7 @@ func TestHover(t *testing.T) {
 				}
 				time.Sleep(time.Millisecond * 500)
 			}
-			if !ok {
-				t.Error(msg)
-			}
+			assert.True(t, ok, msg)
 		})
 	}
 }
@@ -339,10 +322,7 @@ func TestReferences(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	ctx, appDir, _, server, teardown, err := Setup(ctx, log, Arguments{})
-	if err != nil {
-		t.Fatalf("failed to setup test: %v", err)
-		return
-	}
+	require.NoError(t, err)
 	defer teardown(t)
 	defer cancel()
 
@@ -458,8 +438,7 @@ func TestReferences(t *testing.T) {
 			var ok bool
 			var msg string
 			for range 3 {
-				if err != nil {
-					t.Error(err)
+				if !assert.NoError(t, err) {
 					return
 				}
 				actual, err := server.References(ctx, &protocol.ReferenceParams{
@@ -474,8 +453,7 @@ func TestReferences(t *testing.T) {
 						},
 					},
 				})
-				if err != nil {
-					t.Errorf("failed to get references: %v", err)
+				if !assert.NoError(t, err, "failed to get references") {
 					return
 				}
 				msg, ok = test.assert(t, actual)
@@ -484,9 +462,7 @@ func TestReferences(t *testing.T) {
 				}
 				time.Sleep(time.Millisecond * 500)
 			}
-			if !ok {
-				t.Error(msg)
-			}
+			assert.True(t, ok, msg)
 		})
 	}
 }
@@ -506,16 +482,12 @@ func TestCodeAction(t *testing.T) {
 	}()
 
 	ctx, appDir, _, server, teardown, err := Setup(ctx, log, Arguments{})
-	if err != nil {
-		t.Fatalf("failed to setup test: %v", err)
-	}
+	require.NoError(t, err)
 	defer teardown(t)
 	defer cancel()
 
 	templFile, err := os.ReadFile(appDir + "/templates.templ")
-	if err != nil {
-		t.Fatalf("failed to read file %q: %v", appDir+"/templates.templ", err)
-	}
+	require.NoError(t, err)
 	err = server.DidOpen(ctx, &protocol.DidOpenTextDocumentParams{
 		TextDocument: protocol.TextDocumentItem{
 			URI:        uri.URI("file://" + appDir + "/templates.templ"),
@@ -524,8 +496,7 @@ func TestCodeAction(t *testing.T) {
 			Text:       string(templFile),
 		},
 	})
-	if err != nil {
-		t.Errorf("failed to register open file: %v", err)
+	if !assert.NoError(t, err, "failed to register open file") {
 		return
 	}
 	log.Info("Calling codeAction")
@@ -575,8 +546,7 @@ func TestCodeAction(t *testing.T) {
 					},
 				},
 			})
-			if err != nil {
-				t.Errorf("failed to change file: %v", err)
+			if !assert.NoError(t, err, "failed to change file") {
 				return
 			}
 
@@ -585,9 +555,7 @@ func TestCodeAction(t *testing.T) {
 			var msg string
 			for range 3 {
 				lspCharIndex, err := runeIndexToUTF8ByteIndex(test.replacement, len(test.cursor)-1)
-				if err != nil {
-					t.Error(err)
-				}
+				assert.NoError(t, err)
 				actual, err := server.CodeAction(ctx, &protocol.CodeActionParams{
 					TextDocument: protocol.TextDocumentIdentifier{
 						URI: uri.URI("file://" + appDir + "/templates.templ"),
@@ -603,8 +571,7 @@ func TestCodeAction(t *testing.T) {
 						},
 					},
 				})
-				if err != nil {
-					t.Errorf("failed code action: %v", err)
+				if !assert.NoError(t, err, "failed code action") {
 					return
 				}
 				msg, ok = test.assert(t, actual)
@@ -613,9 +580,7 @@ func TestCodeAction(t *testing.T) {
 				}
 				time.Sleep(time.Millisecond * 500)
 			}
-			if !ok {
-				t.Error(msg)
-			}
+			assert.True(t, ok, msg)
 		})
 	}
 }
@@ -635,9 +600,7 @@ func TestDocumentSymbol(t *testing.T) {
 	}()
 
 	ctx, appDir, _, server, teardown, err := Setup(ctx, log, Arguments{})
-	if err != nil {
-		t.Fatalf("failed to setup test: %v", err)
-	}
+	require.NoError(t, err)
 	defer teardown(t)
 	defer cancel()
 
@@ -736,9 +699,7 @@ func TestDocumentSymbol(t *testing.T) {
 					URI: uri.URI(test.uri),
 				},
 			})
-			if err != nil {
-				t.Errorf("failed to get document symbol: %v", err)
-			}
+			assert.NoError(t, err, "failed to get document symbol")
 
 			// Set expected URI.
 			for i, v := range test.expect {
@@ -748,9 +709,7 @@ func TestDocumentSymbol(t *testing.T) {
 				}
 			}
 
-			if err != nil {
-				t.Errorf("failed to convert expect to any slice: %v", err)
-			}
+			assert.NoError(t, err, "converting expected symbols")
 			diff := cmp.Diff(test.expect, actual)
 			if diff != "" {
 				t.Errorf("unexpected document symbol: %v", diff)
@@ -794,16 +753,12 @@ func TestFormatting(t *testing.T) {
 			ctx, appDir, _, server, teardown, err := Setup(ctx, log, Arguments{
 				FormatConfig: test.formatConf,
 			})
-			if err != nil {
-				t.Fatalf("failed to setup test: %v", err)
-			}
+			require.NoError(t, err)
 			defer teardown(t)
 			defer cancel()
 
 			templFile, err := os.ReadFile(appDir + "/formatting.templ")
-			if err != nil {
-				t.Fatalf("failed to read file %q: %v", appDir+"/formatting.templ", err)
-			}
+			require.NoError(t, err)
 			err = server.DidOpen(ctx, &protocol.DidOpenTextDocumentParams{
 				TextDocument: protocol.TextDocumentItem{
 					URI:        uri.URI("file://" + appDir + "/formatting.templ"),
@@ -812,9 +767,7 @@ func TestFormatting(t *testing.T) {
 					Text:       string(templFile),
 				},
 			})
-			if err != nil {
-				t.Fatalf("failed to register open file: %v", err)
-			}
+			require.NoError(t, err, "failed to register open file")
 
 			log.Info("Calling Formatting")
 			var edits []protocol.TextEdit
@@ -824,26 +777,20 @@ func TestFormatting(t *testing.T) {
 						URI: uri.URI("file://" + appDir + "/formatting.templ"),
 					},
 				})
-				if err != nil {
-					t.Fatalf("failed to format: %v", err)
-				}
+				require.NoError(t, err, "failed to format")
 				if len(edits) > 0 {
 					break
 				}
 				time.Sleep(time.Millisecond * 500)
 			}
-			if len(edits) == 0 {
-				t.Fatal("expected formatting edits, got none")
-			}
+			require.NotEmpty(t, edits)
 
 			// Apply edits to the original content.
 			actual := applyTextEdits(string(templFile), edits)
 
 			// Produce expected output using format.Templ (the same formatter templ fmt uses).
 			expected, _, err := format.Templ(templFile, "formatting.templ", test.formatConf)
-			if err != nil {
-				t.Fatalf("failed to format with format.Templ: %v", err)
-			}
+			require.NoError(t, err, "failed to format with format.Templ")
 
 			if diff := cmp.Diff(string(expected), actual); diff != "" {
 				t.Errorf("formatting mismatch (-expected +actual):\n%s", diff)

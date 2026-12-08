@@ -5,6 +5,7 @@ import (
 
 	"github.com/a-h/templ/parser/v2"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestSourceMapCache(t *testing.T) {
@@ -38,24 +39,22 @@ func TestSourceMapCache(t *testing.T) {
 			var sm *parser.SourceMap
 			smc.Set("test", sm)
 
-			if _, ok := smc.Get("test"); ok {
-				t.Error("expected nil source map to not be cached")
-			}
+			_, ok := smc.Get("test")
+			assert.False(t, ok)
 		})
 		t.Run("delete existing cache entries", func(t *testing.T) {
 			smc := NewSourceMapCache()
 
 			sm := parser.NewSourceMap()
 			smc.Set("test", sm)
-			if _, ok := smc.Get("test"); !ok {
-				t.Error("expected non-nil source map to be cached")
-			}
+			_, ok := smc.Get("test")
+			assert.True(t, ok)
 
 			sm = nil
 			smc.Set("test", sm)
-			if existing, ok := smc.Get("test"); ok || existing != nil {
-				t.Error("expected nil source map set to clear existing cache entry")
-			}
+			existing, ok := smc.Get("test")
+			assert.False(t, ok)
+			assert.Nil(t, existing)
 		})
 	})
 }
