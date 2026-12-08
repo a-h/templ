@@ -6,6 +6,7 @@ import (
 
 	"github.com/a-h/templ/parser/v2"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/require"
 )
 
 func TestRangeWriter(t *testing.T) {
@@ -17,37 +18,31 @@ func TestRangeWriter(t *testing.T) {
 		}
 	})
 	t.Run("writing characters increases the col position", func(t *testing.T) {
-		if _, err := rw.Write("abc"); err != nil {
-			t.Fatalf("failed to write: %v", err)
-		}
+		_, err := rw.Write("abc")
+		require.NoError(t, err)
 		if diff := cmp.Diff(parser.NewPosition(3, 0, 3), rw.Current); diff != "" {
 			t.Error(diff)
 		}
 	})
 	t.Run("newline characters implement carriage return", func(t *testing.T) {
-		if _, err := rw.Write("\n1"); err != nil {
-			t.Fatalf("failed to write: %v", err)
-		}
+		_, err := rw.Write("\n1")
+		require.NoError(t, err)
 		if diff := cmp.Diff(parser.NewPosition(5, 1, 1), rw.Current); diff != "" {
 			t.Error(diff)
 		}
 	})
 	t.Run("multi-byte characters count as 3, because that's their UTF8 representation", func(t *testing.T) {
-		if _, err := rw.Write("\n你"); err != nil {
-			t.Fatalf("failed to write: %v", err)
-		}
+		_, err := rw.Write("\n你")
+		require.NoError(t, err)
 		if diff := cmp.Diff(parser.NewPosition(9, 2, 3), rw.Current); diff != "" {
 			t.Error(diff)
 		}
 	})
 	t.Run("a range is returned from each write", func(t *testing.T) {
-		if _, err := rw.Write("\n"); err != nil {
-			t.Fatalf("failed to write: %v", err)
-		}
+		_, err := rw.Write("\n")
+		require.NoError(t, err)
 		r, err := rw.Write("test")
-		if err != nil {
-			t.Fatalf("expected successful write, got error: %v", err)
-		}
+		require.NoError(t, err)
 		if diff := cmp.Diff(parser.NewPosition(10, 3, 0), r.From); diff != "" {
 			t.Errorf("unexpected from:\n%s", diff)
 		}
