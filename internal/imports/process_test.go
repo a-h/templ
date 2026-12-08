@@ -11,37 +11,27 @@ import (
 	"github.com/a-h/templ/cmd/templ/testproject"
 	"github.com/a-h/templ/parser/v2"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"golang.org/x/tools/txtar"
 )
 
 func TestFormatting(t *testing.T) {
 	files, _ := filepath.Glob("testdata/*.txtar")
-	if len(files) == 0 {
-		t.Errorf("no test files found")
-	}
+	assert.NotEmpty(t, files, "no test files found")
 	for _, file := range files {
 		t.Run(filepath.Base(file), func(t *testing.T) {
 			a, err := txtar.ParseFile(file)
-			if err != nil {
-				t.Fatalf("failed to parse txtar file: %v", err)
-			}
-			if len(a.Files) != 2 {
-				t.Fatalf("expected 2 files, got %d", len(a.Files))
-			}
+			require.NoError(t, err, "failed to parse txtar file")
+			require.Len(t, a.Files, 2)
 			template, err := parser.ParseString(clean(a.Files[0].Data))
-			if err != nil {
-				t.Fatalf("failed to parse %v", err)
-			}
+			require.NoError(t, err, "failed to parse template")
 			template.Filepath = a.Files[0].Name
 			tf, err := Process(template)
-			if err != nil {
-				t.Fatalf("failed to process file: %v", err)
-			}
+			require.NoError(t, err, "failed to process file")
 			expected := string(a.Files[1].Data)
 			actual := new(strings.Builder)
-			if err := tf.Write(actual); err != nil {
-				t.Fatalf("failed to write template file: %v", err)
-			}
+			require.NoError(t, tf.Write(actual))
 			if diff := cmp.Diff(expected, actual.String()); diff != "" {
 				t.Errorf("%s:\n%s", file, diff)
 				t.Errorf("expected:\n%s", showWhitespace(expected))
@@ -90,9 +80,7 @@ templ Page(count int) {
 			assertions: func(t *testing.T, updated string) {
 				// The import should be retained because cssclasses.Header uses it
 				// It should either be unnamed or named (cssclasses)
-				if count := strings.Count(updated, "github.com/a-h/templ/cmd/templ/testproject/css-classes"); count == 0 {
-					t.Errorf("expected hyphenated import to be retained, but it was removed")
-				}
+				assert.Contains(t, updated, "github.com/a-h/templ/cmd/templ/testproject/css-classes")
 			},
 		},
 		{
@@ -108,12 +96,8 @@ templ Page(count int) {
 }
 `,
 			assertions: func(t *testing.T, updated string) {
-				if count := strings.Count(updated, "cssclasses \"github.com/a-h/templ/cmd/templ/testproject/css-classes\""); count != 1 {
-					t.Errorf("expected named import to be retained, got %d instances of it", count)
-				}
-				if count := strings.Count(updated, "github.com/a-h/templ/cmd/templ/testproject/css-classes"); count != 1 {
-					t.Errorf("expected one import, got %d", count)
-				}
+				assert.Equal(t, 1, strings.Count(updated, `cssclasses "github.com/a-h/templ/cmd/templ/testproject/css-classes"`))
+				assert.Equal(t, 1, strings.Count(updated, "github.com/a-h/templ/cmd/templ/testproject/css-classes"))
 			},
 		},
 	}
@@ -123,38 +107,25 @@ templ Page(count int) {
 			t.Parallel()
 			// Create test project.
 			dir, err := testproject.Create("github.com/a-h/templ/cmd/templ/testproject")
-			if err != nil {
-				t.Fatalf("failed to create test project: %v", err)
-			}
+			require.NoError(t, err, "failed to create test project")
 			defer func() {
-				if err = os.RemoveAll(dir); err != nil {
-					t.Errorf("failed to remove test project directory: %v", err)
-				}
+				assert.NoError(t, os.RemoveAll(dir))
 			}()
 
 			// Load the templates.templ file.
 			filePath := path.Join(dir, "templates.templ")
-			err = os.WriteFile(filePath, []byte(test.src), 0660)
-			if err != nil {
-				t.Fatalf("failed to write file: %v", err)
-			}
+			require.NoError(t, os.WriteFile(filePath, []byte(test.src), 0660))
 
 			// Parse the new file.
 			template, err := parser.Parse(filePath)
-			if err != nil {
-				t.Fatalf("failed to parse %v", err)
-			}
+			require.NoError(t, err, "failed to parse template")
 			template.Filepath = filePath
 			tf, err := Process(template)
-			if err != nil {
-				t.Fatalf("failed to process file: %v", err)
-			}
+			require.NoError(t, err, "failed to process file")
 
 			// Write it back out after processing.
 			buf := new(strings.Builder)
-			if err := tf.Write(buf); err != nil {
-				t.Fatalf("failed to write template file: %v", err)
-			}
+			require.NoError(t, tf.Write(buf))
 
 			// Assert.
 			test.assertions(t, buf.String())

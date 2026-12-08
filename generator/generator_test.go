@@ -10,6 +10,8 @@ import (
 
 	"github.com/a-h/templ/parser/v2"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestGeneratorSourceMap(t *testing.T) {
@@ -23,15 +25,11 @@ func TestGeneratorSourceMap(t *testing.T) {
 			Value: "line1\nline2",
 		},
 	}
-	if err := g.writeGoExpression(invalidExp); err != nil {
-		t.Fatalf("failed to write Go expression: %v", err)
-	}
+	require.NoError(t, g.writeGoExpression(invalidExp))
 
 	expected := parser.NewPosition(0, 0, 0)
 	actual, ok := g.sourceMap.TargetPositionFromSource(0, 0)
-	if !ok {
-		t.Errorf("failed to get matching target")
-	}
+	assert.True(t, ok, "failed to get matching target")
 	if diff := cmp.Diff(expected, actual); diff != "" {
 		t.Errorf("unexpected target:\n%v", diff)
 	}
@@ -47,9 +45,7 @@ templ h1() {
 			`,
 		},
 	}
-	if err := g.writeGoExpression(withCommentExp); err != nil {
-		t.Fatalf("failed to write Go expression: %v", err)
-	}
+	require.NoError(t, g.writeGoExpression(withCommentExp))
 }
 
 func TestGeneratorForLSP(t *testing.T) {
@@ -58,21 +54,13 @@ func TestGeneratorForLSP(t *testing.T) {
 templ Hello(name string) {
   if nam`
 	tf, err := parser.ParseString(input)
-	if err == nil {
-		t.Fatalf("expected error, because the file is not valid, got nil")
-	}
+	require.Error(t, err)
 
 	w := new(bytes.Buffer)
 	op, err := Generate(tf, w)
-	if err != nil {
-		t.Fatalf("failed to generate: %v", err)
-	}
-	if op.SourceMap == nil {
-		t.Fatal("expected source map for if expression, got nil")
-	}
-	if len(op.SourceMap.Expressions) != 3 {
-		t.Errorf("expected an expression for the package name, template signature (Hello) and for the if (nam), got %#v", op.SourceMap.Expressions)
-	}
+	require.NoError(t, err, "failed to generate")
+	require.NotNil(t, op.SourceMap)
+	assert.Len(t, op.SourceMap.Expressions, 3, "package, template signature, and if condition")
 }
 
 func TestGeneratorChildren(t *testing.T) {
@@ -145,13 +133,10 @@ templ For(items []string) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			tf, err := parser.ParseString(tt.input)
-			if err != nil {
-				t.Fatalf("failed to parse template: %v", err)
-			}
+			require.NoError(t, err, "failed to parse template")
 			w := new(bytes.Buffer)
-			if _, err = Generate(tf, w); err != nil {
-				t.Fatalf("failed to generate: %v", err)
-			}
+			_, err = Generate(tf, w)
+			require.NoError(t, err, "failed to generate")
 			var actual []string
 			for line := range strings.Lines(w.String()) {
 				line = strings.TrimSpace(line)
@@ -297,10 +282,7 @@ func TestIsTrailingSpaceNeeded(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := isTrailingSpaceNeeded(tt.current, tt.next)
-			if got != tt.expected {
-				t.Errorf("got %t, expected %t", got, tt.expected)
-			}
+			assert.Equal(t, tt.expected, isTrailingSpaceNeeded(tt.current, tt.next))
 		})
 	}
 }
@@ -329,16 +311,11 @@ func TestGenerateEventHandlerAttribute(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			tf, err := parser.ParseString("package main\n\ntempl Test(s templ.ComponentScript) {\n\t" + tt.element + "\n}\n")
-			if err != nil {
-				t.Fatalf("failed to parse: %v", err)
-			}
+			require.NoError(t, err, "failed to parse template")
 			w := new(bytes.Buffer)
-			if _, err = Generate(tf, w); err != nil {
-				t.Fatalf("failed to generate: %v", err)
-			}
-			if !strings.Contains(w.String(), " templ.ComponentScript = s\n") {
-				t.Errorf("expected the value to be assigned to a templ.ComponentScript, got:\n%s", w.String())
-			}
+			_, err = Generate(tf, w)
+			require.NoError(t, err, "failed to generate")
+			assert.Contains(t, w.String(), " templ.ComponentScript = s\n")
 		})
 	}
 }
@@ -363,23 +340,14 @@ func TestGeneratorVersionCommentIsNotPackageDoc(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			tf, err := parser.ParseString(tt.input)
-			if err != nil {
-				t.Fatalf("failed to parse template: %v", err)
-			}
+			require.NoError(t, err, "failed to parse template")
 			w := new(bytes.Buffer)
-			if _, err = Generate(tf, w, tt.opts...); err != nil {
-				t.Fatalf("failed to generate: %v", err)
-			}
-			if !strings.Contains(w.String(), "// templ: version: v0.3.1\n") {
-				t.Fatalf("expected version comment in output:\n%s", w.String())
-			}
+			_, err = Generate(tf, w, tt.opts...)
+			require.NoError(t, err, "failed to generate")
+			require.Contains(t, w.String(), "// templ: version: v0.3.1\n")
 			f, err := goparser.ParseFile(token.NewFileSet(), "", w.Bytes(), goparser.ParseComments)
-			if err != nil {
-				t.Fatalf("failed to parse generated Go code: %v\n%s", err, w.String())
-			}
-			if f.Doc != nil {
-				t.Errorf("expected no package doc, got %q\ngenerated:\n%s", f.Doc.Text(), w.String())
-			}
+			require.NoErrorf(t, err, "failed to parse generated Go code:\n%s", w.String())
+			assert.Nilf(t, f.Doc, "expected no package doc, generated:\n%s", w.String())
 		})
 	}
 }
