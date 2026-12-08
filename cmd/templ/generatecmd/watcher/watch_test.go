@@ -63,6 +63,7 @@ func TestWatchDoesNotDebounceDifferentEvents(t *testing.T) {
 			fsnotify.Event{Name: "test2.templ", Op: fsnotify.Write},
 		},
 	}
+cases:
 	for _, test := range tests {
 		ctx, cancel := context.WithCancel(context.Background())
 		events := make(chan fsnotify.Event, 2)
@@ -93,7 +94,7 @@ func TestWatchDoesNotDebounceDifferentEvents(t *testing.T) {
 				if err := rw.Close(); err != nil {
 					t.Errorf("unexpected error closing watcher: %v", err)
 				}
-				return
+				continue cases
 			}
 		}
 	}
