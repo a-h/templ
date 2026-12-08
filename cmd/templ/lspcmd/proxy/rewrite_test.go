@@ -6,6 +6,8 @@ import (
 
 	"github.com/a-h/templ/parser/v2"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	lsp "github.com/a-h/templ/lsp/protocol"
 )
@@ -24,11 +26,9 @@ func TestConvertTemplToGoURI(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			isTempl, goURI := convertTemplToGoURI(tt.input)
-			if isTempl != tt.wantIsTempl {
-				t.Errorf("isTemplFile: got %v, expected %v", isTempl, tt.wantIsTempl)
-			}
-			if isTempl && goURI != tt.wantGoURI {
-				t.Errorf("goURI: got %q, expected %q", goURI, tt.wantGoURI)
+			assert.Equal(t, tt.wantIsTempl, isTempl)
+			if isTempl {
+				assert.Equal(t, tt.wantGoURI, goURI)
 			}
 		})
 	}
@@ -48,11 +48,9 @@ func TestConvertTemplGoToTemplURI(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			isTemplGo, templURI := convertTemplGoToTemplURI(tt.input)
-			if isTemplGo != tt.wantIsTemplGo {
-				t.Errorf("isTemplGoFile: got %v, expected %v", isTemplGo, tt.wantIsTemplGo)
-			}
-			if isTemplGo && templURI != tt.wantTemplURI {
-				t.Errorf("templURI: got %q, expected %q", templURI, tt.wantTemplURI)
+			assert.Equal(t, tt.wantIsTemplGo, isTemplGo)
+			if isTemplGo {
+				assert.Equal(t, tt.wantTemplURI, templURI)
 			}
 		})
 	}
@@ -194,9 +192,7 @@ func TestConvertWorkspaceEdit(t *testing.T) {
 			},
 		}
 		convertWorkspaceEdit(cache, log, edit)
-		if edit.DocumentChanges[0].TextDocument.URI != "file:///tmp/test.templ" {
-			t.Errorf("expected URI to be converted, got %q", edit.DocumentChanges[0].TextDocument.URI)
-		}
+		assert.Equal(t, lsp.DocumentURI("file:///tmp/test.templ"), edit.DocumentChanges[0].TextDocument.URI)
 		expectedRange := lsp.Range{
 			Start: lsp.Position{Line: 5, Character: 10},
 			End:   lsp.Position{Line: 5, Character: 20},
@@ -204,9 +200,7 @@ func TestConvertWorkspaceEdit(t *testing.T) {
 		if diff := cmp.Diff(expectedRange, edit.DocumentChanges[0].Edits[0].Range); diff != "" {
 			t.Errorf("unexpected range (-want +got):\n%s", diff)
 		}
-		if edit.DocumentChanges[1].TextDocument.URI != "file:///tmp/other.go" {
-			t.Errorf("expected non-templ URI to be unchanged, got %q", edit.DocumentChanges[1].TextDocument.URI)
-		}
+		assert.Equal(t, lsp.DocumentURI("file:///tmp/other.go"), edit.DocumentChanges[1].TextDocument.URI)
 	})
 	t.Run("converts Changes map", func(t *testing.T) {
 		edit := &lsp.WorkspaceEdit{
@@ -232,13 +226,10 @@ func TestConvertWorkspaceEdit(t *testing.T) {
 			},
 		}
 		convertWorkspaceEdit(cache, log, edit)
-		if _, exists := edit.Changes["file:///tmp/test_templ.go"]; exists {
-			t.Error("expected _templ.go key to be removed from Changes map")
-		}
+		_, exists := edit.Changes["file:///tmp/test_templ.go"]
+		assert.False(t, exists, "expected _templ.go key to be removed from Changes map")
 		templEdits, exists := edit.Changes["file:///tmp/test.templ"]
-		if !exists {
-			t.Fatal("expected .templ key to be present in Changes map")
-		}
+		require.True(t, exists, "expected .templ key to be present in Changes map")
 		expectedRange := lsp.Range{
 			Start: lsp.Position{Line: 5, Character: 10},
 			End:   lsp.Position{Line: 5, Character: 20},
@@ -247,11 +238,7 @@ func TestConvertWorkspaceEdit(t *testing.T) {
 			t.Errorf("unexpected range (-want +got):\n%s", diff)
 		}
 		otherEdits, exists := edit.Changes["file:///tmp/other.go"]
-		if !exists {
-			t.Fatal("expected .go key to be preserved in Changes map")
-		}
-		if otherEdits[0].NewText != "unchanged" {
-			t.Errorf("expected non-templ edit to be unchanged")
-		}
+		require.True(t, exists, "expected .go key to be preserved in Changes map")
+		assert.Equal(t, "unchanged", otherEdits[0].NewText)
 	})
 }

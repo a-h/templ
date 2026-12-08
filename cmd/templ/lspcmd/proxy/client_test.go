@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	lsp "github.com/a-h/templ/lsp/protocol"
 )
@@ -83,23 +85,15 @@ func TestApplyEditConvertsWorkspaceEdit(t *testing.T) {
 			},
 		},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if mock.applyEditParams == nil {
-		t.Fatal("expected ApplyEdit to be forwarded")
-	}
+	require.NoError(t, err)
+	require.NotNil(t, mock.applyEditParams)
 	// The _templ.go document change should be converted.
-	if mock.applyEditParams.Edit.DocumentChanges[0].TextDocument.URI != "file:///project/component.templ" {
-		t.Errorf("expected _templ.go URI to be converted, got %q", mock.applyEditParams.Edit.DocumentChanges[0].TextDocument.URI)
-	}
+	assert.Equal(t, lsp.DocumentURI("file:///project/component.templ"), mock.applyEditParams.Edit.DocumentChanges[0].TextDocument.URI)
 	if diff := cmp.Diff(templRange(), mock.applyEditParams.Edit.DocumentChanges[0].Edits[0].Range); diff != "" {
 		t.Errorf("expected range to be converted (-want +got):\n%s", diff)
 	}
 	// The .go document change should be unchanged.
-	if mock.applyEditParams.Edit.DocumentChanges[1].TextDocument.URI != "file:///project/main.go" {
-		t.Errorf("expected .go URI to be unchanged, got %q", mock.applyEditParams.Edit.DocumentChanges[1].TextDocument.URI)
-	}
+	assert.Equal(t, lsp.DocumentURI("file:///project/main.go"), mock.applyEditParams.Edit.DocumentChanges[1].TextDocument.URI)
 }
 
 func TestPublishDiagnosticsDropsGoFiles(t *testing.T) {
@@ -122,14 +116,10 @@ func TestPublishDiagnosticsDropsGoFiles(t *testing.T) {
 			},
 		},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	require.NoError(t, err)
 	// Diagnostics for regular .go files should be dropped because the Go
 	// extension publishes those directly.
-	if mock.publishDiagnosticParams != nil {
-		t.Error("expected PublishDiagnostics to be dropped for .go files")
-	}
+	assert.Nil(t, mock.publishDiagnosticParams)
 }
 
 func TestPublishDiagnosticsConvertsTemplGoFiles(t *testing.T) {
@@ -153,19 +143,11 @@ func TestPublishDiagnosticsConvertsTemplGoFiles(t *testing.T) {
 			},
 		},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if mock.publishDiagnosticParams == nil {
-		t.Fatal("expected PublishDiagnostics to be forwarded")
-	}
-	if mock.publishDiagnosticParams.URI != "file:///project/component.templ" {
-		t.Errorf("expected URI to be converted to .templ, got %q", mock.publishDiagnosticParams.URI)
-	}
+	require.NoError(t, err)
+	require.NotNil(t, mock.publishDiagnosticParams)
+	assert.Equal(t, lsp.DocumentURI("file:///project/component.templ"), mock.publishDiagnosticParams.URI)
 	diag := mock.publishDiagnosticParams.Diagnostics[0]
-	if diag.Range.Start.Line != 5 || diag.Range.Start.Character != 10 {
-		t.Errorf("expected diagnostic start to be converted to templ position, got %v", diag.Range.Start)
-	}
+	assert.Equal(t, lsp.Position{Line: 5, Character: 10}, diag.Range.Start)
 }
 
 func TestShowDocument(t *testing.T) {
@@ -234,15 +216,9 @@ func TestShowDocument(t *testing.T) {
 			}
 
 			result, err := client.ShowDocument(context.Background(), &tt.input)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if !result.Success {
-				t.Error("expected the target client's result to be returned")
-			}
-			if mock.showDocumentParams == nil {
-				t.Fatal("expected ShowDocument to be forwarded")
-			}
+			require.NoError(t, err)
+			assert.True(t, result.Success)
+			require.NotNil(t, mock.showDocumentParams)
 			if diff := cmp.Diff(tt.expected, *mock.showDocumentParams); diff != "" {
 				t.Errorf("unexpected params (-want +got):\n%s", diff)
 			}

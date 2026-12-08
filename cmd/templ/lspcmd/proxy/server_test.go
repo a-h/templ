@@ -11,6 +11,8 @@ import (
 	"github.com/a-h/templ/internal/format"
 	"github.com/a-h/templ/parser/v2"
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	lsp "github.com/a-h/templ/lsp/protocol"
 	"github.com/a-h/templ/lsp/uri"
@@ -330,27 +332,17 @@ func TestDefinitionFromGoFile(t *testing.T) {
 			Position:     lsp.Position{Line: 10, Character: 5},
 		},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	require.NoError(t, err)
 	// The request should be forwarded unchanged.
-	if mock.definitionParams.TextDocument.URI != "file:///project/main.go" {
-		t.Errorf("expected URI to be forwarded unchanged, got %q", mock.definitionParams.TextDocument.URI)
-	}
-	if mock.definitionParams.Position.Line != 10 {
-		t.Errorf("expected position to be forwarded unchanged, got %v", mock.definitionParams.Position)
-	}
+	assert.Equal(t, lsp.DocumentURI("file:///project/main.go"), mock.definitionParams.TextDocument.URI)
+	assert.Equal(t, uint32(10), mock.definitionParams.Position.Line)
 	// The _templ.go result should be converted to .templ.
-	if result[0].URI != "file:///project/component.templ" {
-		t.Errorf("expected _templ.go URI to be converted, got %q", result[0].URI)
-	}
+	assert.Equal(t, lsp.DocumentURI("file:///project/component.templ"), result[0].URI)
 	if diff := cmp.Diff(templRange(), result[0].Range); diff != "" {
 		t.Errorf("expected range to be converted (-want +got):\n%s", diff)
 	}
 	// The non-templ result should be unchanged.
-	if result[1].URI != "file:///project/other.go" {
-		t.Errorf("expected non-templ URI to be unchanged, got %q", result[1].URI)
-	}
+	assert.Equal(t, lsp.DocumentURI("file:///project/other.go"), result[1].URI)
 }
 
 func TestDefinitionFromTemplFile(t *testing.T) {
@@ -366,20 +358,12 @@ func TestDefinitionFromTemplFile(t *testing.T) {
 			Position:     lsp.Position{Line: 5, Character: 10},
 		},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	require.NoError(t, err)
 	// The request should be rewritten to the Go file.
-	if mock.definitionParams.TextDocument.URI != "file:///project/component_templ.go" {
-		t.Errorf("expected URI to be converted to Go, got %q", mock.definitionParams.TextDocument.URI)
-	}
-	if mock.definitionParams.Position.Line != 15 || mock.definitionParams.Position.Character != 20 {
-		t.Errorf("expected position to be converted to Go, got %v", mock.definitionParams.Position)
-	}
+	assert.Equal(t, lsp.DocumentURI("file:///project/component_templ.go"), mock.definitionParams.TextDocument.URI)
+	assert.Equal(t, lsp.Position{Line: 15, Character: 20}, mock.definitionParams.Position)
 	// The response should be converted back.
-	if result[0].URI != "file:///project/component.templ" {
-		t.Errorf("expected URI to be converted back, got %q", result[0].URI)
-	}
+	assert.Equal(t, lsp.DocumentURI("file:///project/component.templ"), result[0].URI)
 }
 
 func TestRenameFromGoFile(t *testing.T) {
@@ -409,24 +393,16 @@ func TestRenameFromGoFile(t *testing.T) {
 		},
 		NewName: "newName",
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	require.NoError(t, err)
 	// The request should be forwarded unchanged.
-	if mock.renameParams.TextDocument.URI != "file:///project/main.go" {
-		t.Errorf("expected URI to be forwarded unchanged, got %q", mock.renameParams.TextDocument.URI)
-	}
+	assert.Equal(t, lsp.DocumentURI("file:///project/main.go"), mock.renameParams.TextDocument.URI)
 	// The _templ.go document change should be converted to .templ.
-	if result.DocumentChanges[0].TextDocument.URI != "file:///project/component.templ" {
-		t.Errorf("expected _templ.go URI to be converted, got %q", result.DocumentChanges[0].TextDocument.URI)
-	}
+	assert.Equal(t, lsp.DocumentURI("file:///project/component.templ"), result.DocumentChanges[0].TextDocument.URI)
 	if diff := cmp.Diff(templRange(), result.DocumentChanges[0].Edits[0].Range); diff != "" {
 		t.Errorf("expected range to be converted (-want +got):\n%s", diff)
 	}
 	// The .go document change should be unchanged.
-	if result.DocumentChanges[1].TextDocument.URI != "file:///project/main.go" {
-		t.Errorf("expected .go URI to be unchanged, got %q", result.DocumentChanges[1].TextDocument.URI)
-	}
+	assert.Equal(t, lsp.DocumentURI("file:///project/main.go"), result.DocumentChanges[1].TextDocument.URI)
 }
 
 func TestRenameFromTemplFile(t *testing.T) {
@@ -445,21 +421,13 @@ func TestRenameFromTemplFile(t *testing.T) {
 		},
 		NewName: "newName",
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	require.NoError(t, err)
 	// The request should be rewritten to the Go file.
-	if mock.renameParams.TextDocument.URI != "file:///project/component_templ.go" {
-		t.Errorf("expected URI to be converted to Go, got %q", mock.renameParams.TextDocument.URI)
-	}
+	assert.Equal(t, lsp.DocumentURI("file:///project/component_templ.go"), mock.renameParams.TextDocument.URI)
 	// The response should be converted.
-	if _, exists := result.Changes["file:///project/component_templ.go"]; exists {
-		t.Error("expected _templ.go key to be removed from Changes map")
-	}
+	assert.NotContains(t, result.Changes, lsp.DocumentURI("file:///project/component_templ.go"))
 	edits, exists := result.Changes["file:///project/component.templ"]
-	if !exists {
-		t.Fatal("expected .templ key to be present in Changes map")
-	}
+	require.True(t, exists, "expected .templ key in Changes map")
 	if diff := cmp.Diff(templRange(), edits[0].Range); diff != "" {
 		t.Errorf("expected range to be converted (-want +got):\n%s", diff)
 	}
@@ -478,12 +446,8 @@ func TestTypeDefinitionResponseConverted(t *testing.T) {
 			Position:     lsp.Position{Line: 5, Character: 10},
 		},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if result[0].URI != "file:///project/component.templ" {
-		t.Errorf("expected response URI to be converted, got %q", result[0].URI)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, lsp.DocumentURI("file:///project/component.templ"), result[0].URI)
 }
 
 func TestImplementationNotHardcodedToRequestURI(t *testing.T) {
@@ -500,17 +464,11 @@ func TestImplementationNotHardcodedToRequestURI(t *testing.T) {
 			Position:     lsp.Position{Line: 5, Character: 10},
 		},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	require.NoError(t, err)
 	// The _templ.go result should be converted, not hardcoded to the request URI.
-	if result[0].URI != "file:///project/component.templ" {
-		t.Errorf("expected _templ.go result to be converted, got %q", result[0].URI)
-	}
+	assert.Equal(t, lsp.DocumentURI("file:///project/component.templ"), result[0].URI)
 	// Non-templ results should be left alone, not hardcoded.
-	if result[1].URI != "file:///project/other.go" {
-		t.Errorf("expected non-templ result to be unchanged, got %q", result[1].URI)
-	}
+	assert.Equal(t, lsp.DocumentURI("file:///project/other.go"), result[1].URI)
 }
 
 func TestDocumentHighlightNotStubbed(t *testing.T) {
@@ -527,16 +485,10 @@ func TestDocumentHighlightNotStubbed(t *testing.T) {
 			Position:     lsp.Position{Line: 5, Character: 10},
 		},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(result) != 2 {
-		t.Fatalf("expected 2 highlights, got %d", len(result))
-	}
+	require.NoError(t, err)
+	require.Len(t, result, 2)
 	// Ranges should be converted back to templ positions.
-	if result[0].Range.Start.Line != 5 {
-		t.Errorf("expected highlight range to be converted, got line %d", result[0].Range.Start.Line)
-	}
+	assert.Equal(t, uint32(5), result[0].Range.Start.Line)
 }
 
 func TestDocumentHighlightDropsGoFiles(t *testing.T) {
@@ -548,15 +500,9 @@ func TestDocumentHighlightDropsGoFiles(t *testing.T) {
 			Position:     lsp.Position{Line: 3, Character: 2},
 		},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if mock.documentHighlightParams != nil {
-		t.Error("expected DocumentHighlight to not be forwarded for .go files")
-	}
-	if result != nil {
-		t.Errorf("expected nil result for .go files, got %v", result)
-	}
+	require.NoError(t, err)
+	assert.Nil(t, mock.documentHighlightParams)
+	assert.Nil(t, result)
 }
 
 func TestDidChangeForwardsGoFiles(t *testing.T) {
@@ -568,15 +514,9 @@ func TestDidChangeForwardsGoFiles(t *testing.T) {
 		},
 		ContentChanges: []lsp.TextDocumentContentChangeEvent{{Text: "package main"}},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if mock.didChangeParams == nil {
-		t.Fatal("expected DidChange to be forwarded to gopls for .go files")
-	}
-	if mock.didChangeParams.TextDocument.URI != "file:///project/main.go" {
-		t.Errorf("expected URI to be forwarded unchanged, got %q", mock.didChangeParams.TextDocument.URI)
-	}
+	require.NoError(t, err)
+	require.NotNil(t, mock.didChangeParams)
+	assert.Equal(t, lsp.DocumentURI("file:///project/main.go"), mock.didChangeParams.TextDocument.URI)
 }
 
 func TestDidOpenForwardsGoFiles(t *testing.T) {
@@ -585,15 +525,9 @@ func TestDidOpenForwardsGoFiles(t *testing.T) {
 	err := s.HandleDidOpen(context.Background(), &lsp.DidOpenTextDocumentParams{
 		TextDocument: lsp.TextDocumentItem{URI: "file:///project/main.go", Text: "package main"},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if mock.didOpenParams == nil {
-		t.Fatal("expected DidOpen to be forwarded to gopls for .go files")
-	}
-	if mock.didOpenParams.TextDocument.URI != "file:///project/main.go" {
-		t.Errorf("expected URI to be forwarded unchanged, got %q", mock.didOpenParams.TextDocument.URI)
-	}
+	require.NoError(t, err)
+	require.NotNil(t, mock.didOpenParams)
+	assert.Equal(t, lsp.DocumentURI("file:///project/main.go"), mock.didOpenParams.TextDocument.URI)
 }
 
 func TestDidCloseForwardsGoFiles(t *testing.T) {
@@ -602,12 +536,8 @@ func TestDidCloseForwardsGoFiles(t *testing.T) {
 	err := s.HandleDidClose(context.Background(), &lsp.DidCloseTextDocumentParams{
 		TextDocument: lsp.TextDocumentIdentifier{URI: "file:///project/main.go"},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if mock.didCloseParams == nil {
-		t.Fatal("expected DidClose to be forwarded to gopls for .go files")
-	}
+	require.NoError(t, err)
+	require.NotNil(t, mock.didCloseParams)
 }
 
 func TestWillSaveForwardsGoFiles(t *testing.T) {
@@ -616,15 +546,9 @@ func TestWillSaveForwardsGoFiles(t *testing.T) {
 	err := s.WillSave(context.Background(), &lsp.WillSaveTextDocumentParams{
 		TextDocument: lsp.TextDocumentIdentifier{URI: "file:///project/main.go"},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if mock.willSaveParams == nil {
-		t.Fatal("expected WillSave to be forwarded to gopls for .go files")
-	}
-	if mock.willSaveParams.TextDocument.URI != "file:///project/main.go" {
-		t.Errorf("expected URI to be forwarded unchanged, got %q", mock.willSaveParams.TextDocument.URI)
-	}
+	require.NoError(t, err)
+	require.NotNil(t, mock.willSaveParams)
+	assert.Equal(t, lsp.DocumentURI("file:///project/main.go"), mock.willSaveParams.TextDocument.URI)
 }
 
 func TestFoldingRangesReturnsEmptyForTemplFiles(t *testing.T) {
@@ -635,15 +559,9 @@ func TestFoldingRangesReturnsEmptyForTemplFiles(t *testing.T) {
 			TextDocument: lsp.TextDocumentIdentifier{URI: "file:///project/component.templ"},
 		},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if mock.foldingRangesParams != nil {
-		t.Error("expected FoldingRanges to not be forwarded for templ files")
-	}
-	if len(result) != 0 {
-		t.Errorf("expected empty result for templ files, got %v", result)
-	}
+	require.NoError(t, err)
+	assert.Nil(t, mock.foldingRangesParams)
+	assert.Empty(t, result)
 }
 
 func TestSemanticTokensDropsGoFiles(t *testing.T) {
@@ -652,15 +570,9 @@ func TestSemanticTokensDropsGoFiles(t *testing.T) {
 	result, err := s.SemanticTokensFull(context.Background(), &lsp.SemanticTokensParams{
 		TextDocument: lsp.TextDocumentIdentifier{URI: "file:///project/main.go"},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if mock.semanticTokensFullParams != nil {
-		t.Error("expected SemanticTokensFull to not be forwarded for .go files")
-	}
-	if result != nil {
-		t.Errorf("expected nil result for .go files, got %v", result)
-	}
+	require.NoError(t, err)
+	assert.Nil(t, mock.semanticTokensFullParams)
+	assert.Nil(t, result)
 }
 
 func TestDocumentLinkDropsGoFiles(t *testing.T) {
@@ -669,15 +581,9 @@ func TestDocumentLinkDropsGoFiles(t *testing.T) {
 	result, err := s.DocumentLink(context.Background(), &lsp.DocumentLinkParams{
 		TextDocument: lsp.TextDocumentIdentifier{URI: "file:///project/main.go"},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if mock.documentLinkParams != nil {
-		t.Error("expected DocumentLink to not be forwarded for .go files")
-	}
-	if result != nil {
-		t.Errorf("expected nil result for .go files, got %v", result)
-	}
+	require.NoError(t, err)
+	assert.Nil(t, mock.documentLinkParams)
+	assert.Nil(t, result)
 }
 
 func TestCompletionDropsGoFiles(t *testing.T) {
@@ -689,15 +595,9 @@ func TestCompletionDropsGoFiles(t *testing.T) {
 			Position:     lsp.Position{Line: 10, Character: 5},
 		},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if mock.completionParams != nil {
-		t.Error("expected Completion to not be forwarded for .go files")
-	}
-	if result != nil {
-		t.Errorf("expected nil result for .go files, got %v", result)
-	}
+	require.NoError(t, err)
+	assert.Nil(t, mock.completionParams)
+	assert.Nil(t, result)
 }
 
 func TestFormattingDropsGoFiles(t *testing.T) {
@@ -706,15 +606,9 @@ func TestFormattingDropsGoFiles(t *testing.T) {
 	result, err := s.Formatting(context.Background(), &lsp.DocumentFormattingParams{
 		TextDocument: lsp.TextDocumentIdentifier{URI: "file:///project/main.go"},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if mock.formattingParams != nil {
-		t.Error("expected Formatting to not be forwarded for .go files")
-	}
-	if result != nil {
-		t.Errorf("expected nil result for .go files, got %v", result)
-	}
+	require.NoError(t, err)
+	assert.Nil(t, mock.formattingParams)
+	assert.Nil(t, result)
 }
 
 func TestRangeFormattingConvertsRange(t *testing.T) {
@@ -726,13 +620,9 @@ func TestRangeFormattingConvertsRange(t *testing.T) {
 		TextDocument: lsp.TextDocumentIdentifier{URI: "file:///project/component.templ"},
 		Range:        templRange(),
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	require.NoError(t, err)
 	// The request range should have been converted.
-	if mock.rangeFormattingParams.Range.Start.Line != 15 {
-		t.Errorf("expected request range to be converted to Go, got %v", mock.rangeFormattingParams.Range)
-	}
+	assert.Equal(t, uint32(15), mock.rangeFormattingParams.Range.Start.Line)
 	// The response range should be converted back.
 	if diff := cmp.Diff(templRange(), result[0].Range); diff != "" {
 		t.Errorf("expected response range to be converted back (-want +got):\n%s", diff)
@@ -746,15 +636,9 @@ func TestRangeFormattingDropsGoFiles(t *testing.T) {
 		TextDocument: lsp.TextDocumentIdentifier{URI: "file:///project/main.go"},
 		Range:        lsp.Range{Start: lsp.Position{Line: 1, Character: 0}, End: lsp.Position{Line: 5, Character: 0}},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if mock.rangeFormattingParams != nil {
-		t.Error("expected RangeFormatting to not be forwarded for .go files")
-	}
-	if result != nil {
-		t.Errorf("expected nil result for .go files, got %v", result)
-	}
+	require.NoError(t, err)
+	assert.Nil(t, mock.rangeFormattingParams)
+	assert.Nil(t, result)
 }
 
 func TestReferencesFromGoFile(t *testing.T) {
@@ -771,21 +655,13 @@ func TestReferencesFromGoFile(t *testing.T) {
 			Position:     lsp.Position{Line: 10, Character: 5},
 		},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	require.NoError(t, err)
 	// Request forwarded unchanged.
-	if mock.referencesParams.TextDocument.URI != "file:///project/main.go" {
-		t.Errorf("expected URI forwarded unchanged, got %q", mock.referencesParams.TextDocument.URI)
-	}
+	assert.Equal(t, lsp.DocumentURI("file:///project/main.go"), mock.referencesParams.TextDocument.URI)
 	// _templ.go reference converted to .templ.
-	if result[0].URI != "file:///project/component.templ" {
-		t.Errorf("expected _templ.go reference to be converted, got %q", result[0].URI)
-	}
+	assert.Equal(t, lsp.DocumentURI("file:///project/component.templ"), result[0].URI)
 	// .go reference unchanged.
-	if result[1].URI != "file:///project/main.go" {
-		t.Errorf("expected .go reference to be unchanged, got %q", result[1].URI)
-	}
+	assert.Equal(t, lsp.DocumentURI("file:///project/main.go"), result[1].URI)
 }
 
 func TestPrepareCallHierarchyConvertsItems(t *testing.T) {
@@ -806,12 +682,8 @@ func TestPrepareCallHierarchyConvertsItems(t *testing.T) {
 			Position:     lsp.Position{Line: 5, Character: 10},
 		},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if result[0].URI != "file:///project/component.templ" {
-		t.Errorf("expected URI to be converted, got %q", result[0].URI)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, lsp.DocumentURI("file:///project/component.templ"), result[0].URI)
 	if diff := cmp.Diff(templRange(), result[0].Range); diff != "" {
 		t.Errorf("expected Range to be converted (-want +got):\n%s", diff)
 	}
@@ -838,12 +710,8 @@ func TestIncomingCallsConvertsFromItems(t *testing.T) {
 	result, err := s.IncomingCalls(context.Background(), &lsp.CallHierarchyIncomingCallsParams{
 		Item: lsp.CallHierarchyItem{Name: "test"},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if result[0].From.URI != "file:///project/component.templ" {
-		t.Errorf("expected From URI to be converted, got %q", result[0].From.URI)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, lsp.DocumentURI("file:///project/component.templ"), result[0].From.URI)
 	if diff := cmp.Diff(templRange(), result[0].FromRanges[0]); diff != "" {
 		t.Errorf("expected FromRanges to be converted (-want +got):\n%s", diff)
 	}
@@ -866,12 +734,8 @@ func TestOutgoingCallsConvertsToItems(t *testing.T) {
 	result, err := s.OutgoingCalls(context.Background(), &lsp.CallHierarchyOutgoingCallsParams{
 		Item: lsp.CallHierarchyItem{Name: "test"},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if result[0].To.URI != "file:///project/component.templ" {
-		t.Errorf("expected To URI to be converted, got %q", result[0].To.URI)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, lsp.DocumentURI("file:///project/component.templ"), result[0].To.URI)
 }
 
 func TestSymbolsConvertsTemplGoLocations(t *testing.T) {
@@ -889,15 +753,9 @@ func TestSymbolsConvertsTemplGoLocations(t *testing.T) {
 	}
 	s := newTestServer(mock)
 	result, err := s.Symbols(context.Background(), &lsp.WorkspaceSymbolParams{Query: "My"})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if result[0].Location.URI != "file:///project/component.templ" {
-		t.Errorf("expected _templ.go symbol location to be converted, got %q", result[0].Location.URI)
-	}
-	if result[1].Location.URI != "file:///project/main.go" {
-		t.Errorf("expected .go symbol location to be unchanged, got %q", result[1].Location.URI)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, lsp.DocumentURI("file:///project/component.templ"), result[0].Location.URI)
+	assert.Equal(t, lsp.DocumentURI("file:///project/main.go"), result[1].Location.URI)
 }
 
 func TestSignatureHelpDropsGoFiles(t *testing.T) {
@@ -911,15 +769,9 @@ func TestSignatureHelpDropsGoFiles(t *testing.T) {
 			Position:     lsp.Position{Line: 10, Character: 5},
 		},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if mock.signatureHelpParams != nil {
-		t.Error("expected SignatureHelp to not be forwarded for .go files")
-	}
-	if result != nil {
-		t.Errorf("expected nil result for .go files, got %v", result)
-	}
+	require.NoError(t, err)
+	assert.Nil(t, mock.signatureHelpParams)
+	assert.Nil(t, result)
 }
 
 func TestHoverDropsGoFiles(t *testing.T) {
@@ -933,15 +785,9 @@ func TestHoverDropsGoFiles(t *testing.T) {
 			Position:     lsp.Position{Line: 10, Character: 5},
 		},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if mock.hoverParams != nil {
-		t.Error("expected Hover to not be forwarded for .go files")
-	}
-	if result != nil {
-		t.Errorf("expected nil result for .go files, got %v", result)
-	}
+	require.NoError(t, err)
+	assert.Nil(t, mock.hoverParams)
+	assert.Nil(t, result)
 }
 
 func TestOnTypeFormattingDropsGoFiles(t *testing.T) {
@@ -952,15 +798,9 @@ func TestOnTypeFormattingDropsGoFiles(t *testing.T) {
 		Position:     lsp.Position{Line: 10, Character: 5},
 		Ch:           "}",
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if mock.onTypeFormattingParams != nil {
-		t.Error("expected OnTypeFormatting to not be forwarded for .go files")
-	}
-	if result != nil {
-		t.Errorf("expected nil result for .go files, got %v", result)
-	}
+	require.NoError(t, err)
+	assert.Nil(t, mock.onTypeFormattingParams)
+	assert.Nil(t, result)
 }
 
 func TestMonikerDropsGoFiles(t *testing.T) {
@@ -972,15 +812,9 @@ func TestMonikerDropsGoFiles(t *testing.T) {
 			Position:     lsp.Position{Line: 10, Character: 5},
 		},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if mock.monikerParams != nil {
-		t.Error("expected Moniker to not be forwarded for .go files")
-	}
-	if result != nil {
-		t.Errorf("expected nil result for .go files, got %v", result)
-	}
+	require.NoError(t, err)
+	assert.Nil(t, mock.monikerParams)
+	assert.Nil(t, result)
 }
 
 // newTestSourceMapMulti creates a source map with two expressions for testing CodeAction.
@@ -1042,41 +876,25 @@ func TestCodeActionConvertsWorkspaceEdit(t *testing.T) {
 			End:   lsp.Position{Line: 3, Character: 5},
 		},
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	require.NoError(t, err)
 	// Only "Organize Imports" should pass through.
-	if len(result) != 1 {
-		t.Fatalf("expected 1 code action (unsupported filtered), got %d", len(result))
-	}
-	if result[0].Title != "Organize Imports" {
-		t.Errorf("expected Organize Imports, got %q", result[0].Title)
-	}
+	require.Len(t, result, 1)
+	assert.Equal(t, "Organize Imports", result[0].Title)
 	// Workspace edit should be converted.
-	if result[0].Edit.DocumentChanges[0].TextDocument.URI != "file:///project/component.templ" {
-		t.Errorf("expected document change URI to be converted, got %q", result[0].Edit.DocumentChanges[0].TextDocument.URI)
-	}
+	assert.Equal(t, lsp.DocumentURI("file:///project/component.templ"), result[0].Edit.DocumentChanges[0].TextDocument.URI)
 }
 
 func TestInitializeAdvertisesGoFileSupport(t *testing.T) {
 	mock := &mockServer{}
 	s := newTestServer(mock)
 	result, err := s.Initialize(context.Background(), &lsp.InitializeParams{})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	require.NoError(t, err)
 	experimental, ok := result.Capabilities.Experimental.(map[string]any)
-	if !ok {
-		t.Fatal("expected Experimental to be map[string]any")
-	}
+	require.True(t, ok, "expected Experimental to be map[string]any")
 	templ, ok := experimental["templ"].(map[string]any)
-	if !ok {
-		t.Fatal("expected experimental.templ to be map[string]any")
-	}
+	require.True(t, ok, "expected experimental.templ to be map[string]any")
 	goFileSupport, ok := templ["goFileSupport"].(bool)
-	if !ok || !goFileSupport {
-		t.Errorf("expected experimental.templ.goFileSupport to be true, got %v", templ["goFileSupport"])
-	}
+	assert.Truef(t, ok && goFileSupport, "expected experimental.templ.goFileSupport to be true, got %v", templ["goFileSupport"])
 }
 
 func TestPreloadSkipsModuleCache(t *testing.T) {
@@ -1085,20 +903,14 @@ func TestPreloadSkipsModuleCache(t *testing.T) {
 	moduleCacheTemplate := filepath.Join(moduleCachePath, "github.com", "a-h", "templ@v0.3.1020", "template.templ")
 	templateContents := "package test\n\ntempl Component() {\n\t<div>Hello</div>\n}\n"
 	t.Setenv("GOMODCACHE", moduleCachePath)
-	if err := os.MkdirAll(filepath.Dir(moduleCacheTemplate), 0o755); err != nil {
-		t.Fatalf("create template directory: %v", err)
-	}
-	if err := os.WriteFile(moduleCacheTemplate, []byte(templateContents), 0o600); err != nil {
-		t.Fatalf("write template: %v", err)
-	}
+	require.NoError(t, os.MkdirAll(filepath.Dir(moduleCacheTemplate), 0o755))
+	require.NoError(t, os.WriteFile(moduleCacheTemplate, []byte(templateContents), 0o600))
 
 	log := slog.Default()
 	server := NewServer(log, nil, NewSourceMapCache(), NewDiagnosticCache(), false, format.Config{})
 	server.preload(context.Background(), []lsp.WorkspaceFolder{{URI: string(uri.URIFromPath(workspace))}})
 
-	if len(server.preLoadURIs) != 0 {
-		t.Errorf("expected no templates to be preloaded, got %d", len(server.preLoadURIs))
-	}
+	assert.Empty(t, server.preLoadURIs)
 }
 
 func TestShouldSkipPreloadDir(t *testing.T) {
