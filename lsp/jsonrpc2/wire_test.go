@@ -133,6 +133,31 @@ func TestErrorResponse(t *testing.T) {
 	}`))
 }
 
+func TestWrappedErrorResponse(t *testing.T) {
+	t.Parallel()
+
+	details := json.RawMessage(`{"field":"name"}`)
+	inner := &jsonrpc2.Error{Code: jsonrpc2.InvalidParams, Message: "missing field", Data: &details}
+	wrapped := fmt.Errorf("invalid editor request: %w", inner)
+	response, err := jsonrpc2.NewResponse(jsonrpc2.NewNumberID(3), make(chan int), wrapped)
+	if err != nil {
+		t.Fatalf("creating error response: %v", err)
+	}
+	data, err := json.Marshal(response)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkJSON(t, data, []byte(`{
+		"jsonrpc":"2.0",
+		"error":{
+			"code":-32602,
+			"message":"invalid editor request: missing field",
+			"data":{"field":"name"}
+		},
+		"id":3
+	}`))
+}
+
 func checkJSON(t *testing.T, got, want []byte) {
 	t.Helper()
 

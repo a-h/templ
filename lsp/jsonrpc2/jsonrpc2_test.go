@@ -6,12 +6,14 @@ package jsonrpc2_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"path"
 	"reflect"
 	"testing"
+	"time"
 
 	"encoding/json"
 
@@ -23,6 +25,7 @@ const (
 	methodOneString = "one_string"
 	methodOneNumber = "one_number"
 	methodJoin      = "join"
+	methodBadResult = "bad_result"
 )
 
 type callTest struct {
@@ -106,6 +109,24 @@ func TestRequest(t *testing.T) {
 	}
 }
 
+func TestResponseMarshalError(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	a, _, done := prepare(ctx, t)
+	defer done()
+
+	_, err := a.Call(ctx, methodBadResult, nil, nil)
+	var rpcErr *jsonrpc2.Error
+	if !errors.As(err, &rpcErr) || rpcErr.Code != jsonrpc2.InternalError {
+		t.Fatalf("call returned %v, want a JSON-RPC internal error", err)
+	}
+
+	var got bool
+	if _, err := a.Call(ctx, methodNoArgs, nil, &got); err != nil || !got {
+		t.Fatalf("second call returned %v, %v, want true, nil", got, err)
+	}
+}
+
 func prepare(ctx context.Context, t *testing.T) (a, b jsonrpc2.Conn, done func()) {
 	t.Helper()
 
@@ -163,6 +184,9 @@ func testHandler() jsonrpc2.Handler {
 				return reply(ctx, nil, fmt.Errorf("%s: %w", jsonrpc2.ErrParse, err))
 			}
 			return reply(ctx, path.Join(v...), nil)
+
+		case methodBadResult:
+			return reply(ctx, make(chan int), nil)
 
 		default:
 			return jsonrpc2.MethodNotFoundHandler(ctx, reply, req)

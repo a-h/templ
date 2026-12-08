@@ -139,8 +139,11 @@ var (
 )
 
 // NewResponse constructs a new Response message that is a reply to the
-// supplied. If err is set result may be ignored.
+// supplied request ID. If err is set, result is ignored.
 func NewResponse(id ID, result any, err error) (*Response, error) {
+	if err != nil {
+		result = nil
+	}
 	r, merr := marshalInterface(result)
 	resp := &Response{
 		id:     id,
@@ -207,17 +210,15 @@ func toError(err error) *Error {
 		return nil
 	}
 
-	var wrapped *Error
-	if errors.As(err, &wrapped) {
-		// already a wire error, just use it
-		return wrapped
+	if wireErr, ok := err.(*Error); ok {
+		return wireErr
 	}
 
 	result := &Error{Message: err.Error()}
-	if errors.As(err, &wrapped) {
-		// if we wrapped a wire error, keep the code from the wrapped error
-		// but the message from the outer error
+	var wrapped *Error
+	if errors.As(err, &wrapped) && wrapped != nil {
 		result.Code = wrapped.Code
+		result.Data = wrapped.Data
 	}
 
 	return result
