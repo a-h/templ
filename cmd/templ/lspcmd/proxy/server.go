@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/a-h/parse"
@@ -430,10 +431,10 @@ func (p *Server) SetTrace(ctx context.Context, params *lsp.SetTraceParams) (err 
 	return p.Target.SetTrace(ctx, params)
 }
 
-var supportedCodeActions = map[string]bool{
-	"Organize Imports": true,
-}
-
+// CodeAction supports the organize imports action only.
+//
+// The action isn't proxied to gopls, because gopls merges the templ imports of the generated Go file
+// into the import block. Those imports have no position in the templ file, so the edits can't be mapped back.
 func (p *Server) CodeAction(ctx context.Context, params *lsp.CodeActionParams) (result []lsp.CodeAction, err error) {
 	p.Log.Info("client -> server: CodeAction", slog.Any("params", params))
 	defer p.Log.Info("client -> server: CodeAction end")
@@ -448,37 +449,67 @@ func (p *Server) CodeAction(ctx context.Context, params *lsp.CodeActionParams) (
 		p.Log.Error("invalid uri", slog.String("uri", string(params.TextDocument.URI)))
 		return
 	}
-	isTemplFile, goURI := convertTemplToGoURI(templURI)
-	if !isTemplFile {
+	if isTemplFile, _ := convertTemplToGoURI(templURI); !isTemplFile {
 		return nil, nil
 	}
-	var ok bool
-	if params.Range, ok = p.convertTemplRangeToGoRange(templURI, params.Range); !ok {
-		// Don't pass the request to gopls if the range is not within a Go code block.
-		return
+	if !isOrganizeImportsRequested(params.Context.Only) {
+		return nil, nil
 	}
-	params.TextDocument.URI = goURI
-	result, err = p.Target.CodeAction(ctx, params)
+	d, ok := p.TemplSource.Get(string(templURI))
+	if !ok {
+		return nil, nil
+	}
+	before := d.String()
+	after, err := organizeImports(templURI, before)
 	if err != nil {
-		return
+		// Files are often invalid during editing, so the action isn't available, instead of being an error.
+		p.Log.Info("organize imports not available", slog.Any("error", err))
+		return nil, nil
 	}
-	var updatedResults []lsp.CodeAction
-	// Filter out commands that are not yet supported.
-	// For example, "Fill Struct" runs the `gopls.apply_fix` command.
-	// This command has a set of arguments, including Fix, Range and URI.
-	// However, these are just a map[string]any so for each command that we want to support,
-	// we need to know what the arguments are so that we can rewrite them.
-	for _, r := range result {
-		if !supportedCodeActions[r.Title] {
-			continue
-		}
-		for di, diag := range r.Diagnostics {
-			r.Diagnostics[di].Range = convertGoRangeToTemplRange(p.SourceMapCache, p.Log, templURI, diag.Range)
-		}
-		convertWorkspaceEdit(p.SourceMapCache, p.Log, r.Edit)
-		updatedResults = append(updatedResults, r)
+	if before == after {
+		return nil, nil
 	}
-	return updatedResults, nil
+	return []lsp.CodeAction{
+		{
+			Title: "Organize Imports",
+			Kind:  lsp.SourceOrganizeImports,
+			Edit: &lsp.WorkspaceEdit{
+				Changes: map[lsp.DocumentURI][]lsp.TextEdit{
+					templURI: {
+						{
+							Range: lsp.Range{
+								End: lsp.Position{Line: uint32(strings.Count(before, "\n") + 1)},
+							},
+							NewText: after,
+						},
+					},
+				},
+			},
+		},
+	}, nil
+}
+
+// isOrganizeImportsRequested reports whether the requested kinds include organize imports.
+// Kinds are hierarchical, so "source" includes "source.organizeImports". No kinds means all kinds.
+func isOrganizeImportsRequested(only []lsp.CodeActionKind) bool {
+	return len(only) == 0 || slices.Contains(only, lsp.Source) || slices.Contains(only, lsp.SourceOrganizeImports)
+}
+
+func organizeImports(templURI lsp.DocumentURI, src string) (organized string, err error) {
+	template, err := parser.ParseString(src)
+	if err != nil {
+		return "", err
+	}
+	template.Filepath = string(templURI)
+	template, err = imports.Process(template)
+	if err != nil {
+		return "", err
+	}
+	w := new(strings.Builder)
+	if err = template.Write(w); err != nil {
+		return "", err
+	}
+	return w.String(), nil
 }
 
 func (p *Server) CodeLens(ctx context.Context, params *lsp.CodeLensParams) (result []lsp.CodeLens, err error) {
