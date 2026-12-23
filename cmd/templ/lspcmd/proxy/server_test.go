@@ -6,10 +6,10 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/a-h/templ/internal/format"
-	"github.com/a-h/templ/parser/v2"
 	"github.com/google/go-cmp/cmp"
 
 	lsp "github.com/a-h/templ/lsp/protocol"
@@ -983,78 +983,98 @@ func TestMonikerDropsGoFiles(t *testing.T) {
 	}
 }
 
-// newTestSourceMapMulti creates a source map with two expressions for testing CodeAction.
-func newTestSourceMapMulti() *parser.SourceMap {
-	sm := parser.NewSourceMap()
-	// Map a whole line range: templ line 3, col 0..10 -> Go line 10, col 0..10.
-	sm.Add(
-		parser.Expression{
-			Value: "0123456789",
-			Range: parser.Range{
-				From: parser.Position{Index: 0, Line: 3, Col: 0},
-				To:   parser.Position{Index: 10, Line: 3, Col: 10},
-			},
-		},
-		parser.Range{
-			From: parser.Position{Index: 0, Line: 10, Col: 0},
-			To:   parser.Position{Index: 10, Line: 10, Col: 10},
-		},
-	)
-	return sm
-}
+func TestCodeActionOrganizeImports(t *testing.T) {
+	const templURI = "file:///project/component.templ"
+	organized := `package project
 
-func TestCodeActionConvertsWorkspaceEdit(t *testing.T) {
-	mock := &mockServer{
-		codeActionResult: []lsp.CodeAction{
-			{
-				Title: "Organize Imports",
-				Edit: &lsp.WorkspaceEdit{
-					DocumentChanges: []lsp.TextDocumentEdit{
-						{
-							TextDocument: lsp.OptionalVersionedTextDocumentIdentifier{
-								TextDocumentIdentifier: lsp.TextDocumentIdentifier{URI: "file:///project/component_templ.go"},
-							},
-							Edits: []lsp.TextEdit{{Range: lsp.Range{Start: lsp.Position{Line: 10, Character: 0}, End: lsp.Position{Line: 10, Character: 10}}, NewText: "import"}},
-						},
-					},
-				},
-			},
-			{
-				Title: "Unsupported Action",
-			},
+import (
+	"fmt"
+	"strings"
+)
+
+templ Component(name string) {
+	<p>{ fmt.Sprint(strings.ToUpper(name)) }</p>
+}
+`
+	missingImport := strings.Replace(organized, "\t\"strings\"\n", "", 1)
+	unusedImport := strings.Replace(organized, "\t\"strings\"\n", "\t\"os\"\n\t\"strings\"\n", 1)
+	tests := []struct {
+		name     string
+		source   string
+		only     []lsp.CodeActionKind
+		expected string
+	}{
+		{
+			name:     "missing imports are added",
+			source:   missingImport,
+			expected: organized,
+		},
+		{
+			name:     "unused imports are removed",
+			source:   unusedImport,
+			expected: organized,
+		},
+		{
+			name:     "the action is returned if its kind is requested",
+			source:   missingImport,
+			only:     []lsp.CodeActionKind{lsp.SourceOrganizeImports},
+			expected: organized,
+		},
+		{
+			name:     "the action is returned if its parent kind is requested",
+			source:   missingImport,
+			only:     []lsp.CodeActionKind{lsp.Source},
+			expected: organized,
+		},
+		{
+			name:   "the action is not returned if other kinds are requested",
+			source: missingImport,
+			only:   []lsp.CodeActionKind{lsp.QuickFix},
+		},
+		{
+			name:   "the action is not returned if imports are organized",
+			source: organized,
+		},
+		{
+			name:   "the action is not returned if the template is invalid",
+			source: "package project\n\ntempl Component() {\n\t<p>\n",
 		},
 	}
-	cache := NewSourceMapCache()
-	cache.Set("file:///project/component.templ", newTestSourceMapMulti())
-	log := slog.Default()
-	s := &Server{
-		Log:             log,
-		Target:          mock,
-		SourceMapCache:  cache,
-		DiagnosticCache: NewDiagnosticCache(),
-		TemplSource:     newDocumentContents(log),
-		GoSource:        make(map[string]string),
-	}
-	result, err := s.CodeAction(context.Background(), &lsp.CodeActionParams{
-		TextDocument: lsp.TextDocumentIdentifier{URI: "file:///project/component.templ"},
-		Range: lsp.Range{
-			Start: lsp.Position{Line: 3, Character: 0},
-			End:   lsp.Position{Line: 3, Character: 5},
-		},
-	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	// Only "Organize Imports" should pass through.
-	if len(result) != 1 {
-		t.Fatalf("expected 1 code action (unsupported filtered), got %d", len(result))
-	}
-	if result[0].Title != "Organize Imports" {
-		t.Errorf("expected Organize Imports, got %q", result[0].Title)
-	}
-	// Workspace edit should be converted.
-	if result[0].Edit.DocumentChanges[0].TextDocument.URI != "file:///project/component.templ" {
-		t.Errorf("expected document change URI to be converted, got %q", result[0].Edit.DocumentChanges[0].TextDocument.URI)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mock := &mockServer{}
+			s := newTestServer(mock)
+			s.TemplSource.Set(templURI, NewDocument(s.Log, tt.source))
+			result, err := s.CodeAction(context.Background(), &lsp.CodeActionParams{
+				TextDocument: lsp.TextDocumentIdentifier{URI: templURI},
+				Context:      lsp.CodeActionContext{Only: tt.only},
+			})
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if mock.codeActionParams != nil {
+				t.Error("expected the request not to be sent to gopls")
+			}
+			if tt.expected == "" {
+				if len(result) != 0 {
+					t.Fatalf("expected no code actions, got %v", result)
+				}
+				return
+			}
+			if len(result) != 1 {
+				t.Fatalf("expected 1 code action, got %d", len(result))
+			}
+			if result[0].Kind != lsp.SourceOrganizeImports {
+				t.Errorf("expected kind %q, got %q", lsp.SourceOrganizeImports, result[0].Kind)
+			}
+			d := NewDocument(s.Log, tt.source)
+			for _, edit := range result[0].Edit.Changes[templURI] {
+				d.Apply(&edit.Range, edit.NewText)
+			}
+			if diff := cmp.Diff(tt.expected, d.String()); diff != "" {
+				t.Error(diff)
+			}
+		})
 	}
 }
 

@@ -1,0 +1,24 @@
+-- fmt_templ.templ --
+package test
+
+import (
+	"bytes"
+	"fmt"
+	"os"
+	"strings"
+)
+
+templ Hello(name string) {
+	<p>{ fmt.Sprint(strings.ToUpper(name)) }</p>
+}
+-- fmt_templ.templ --
+package test
+
+import (
+	"fmt"
+	"strings"
+)
+
+templ Hello(name string) {
+	<p>{ fmt.Sprint(strings.ToUpper(name)) }</p>
+}

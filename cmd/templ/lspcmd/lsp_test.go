@@ -541,15 +541,14 @@ func TestCodeAction(t *testing.T) {
 			replacement: `var s = Struct{}`,
 			cursor:      `              ^`,
 			assert: func(t *testing.T, actual []protocol.CodeAction) (msg string, ok bool) {
-				// Code actions with titles in the supportedCodeActions map
-				// are returned. Currently "Organize Imports" is supported.
+				// Only "Organize Imports" is supported.
 				for _, ca := range actual {
 					if ca.Title == "Organize Imports" {
 						return "", true
 					}
 				}
-				// It's acceptable to get no code actions if gopls doesn't
-				// suggest any.
+				// It's acceptable to get no code actions if the imports are
+				// already organized.
 				if len(actual) == 0 {
 					return "", true
 				}

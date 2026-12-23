@@ -126,7 +126,8 @@ func Process(t *parser.TemplateFile) (*parser.TemplateFile, error) {
 		return t, err
 	}
 	// Delete unused imports.
-	for _, imp := range firstGoNodeInTemplate.Imports {
+	// DeleteNamedImport modifies the slice in place, so iterate over a copy.
+	for _, imp := range slices.Clone(firstGoNodeInTemplate.Imports) {
 		if !containsImport(updatedImports, imp) {
 			name, path, err := getImportDetails(imp)
 			if err != nil {
