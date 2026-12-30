@@ -118,18 +118,20 @@ func urlIsSafe(s string) bool {
 	return true
 }
 
-// cssStringTerminators are the characters that end a double quoted CSS string,
-// or escape the quote that ends it. A font family name that contains one of
-// them could end the declaration and start another.
-const cssStringTerminators = "\"\\\n\r\f"
+// cssStringTerminators are the characters that escape the quote that ends a
+// quoted CSS string, or end the string itself. A font family name that
+// contains one of them, or the quote character that opened it, could end the
+// declaration and start another.
+const cssStringTerminators = "\\\n\r\f"
 
 var genericFontFamilyName = regexp.MustCompile(`^[a-zA-Z][- a-zA-Z]+$`)
 
 func sanitizeFontFamily(s string) string {
 	for f := range strings.SplitSeq(s, ",") {
 		f = strings.TrimSpace(f)
-		if strings.HasPrefix(f, `"`) {
-			if len(f) < 2 || !strings.HasSuffix(f, `"`) || strings.ContainsAny(f[1:len(f)-1], cssStringTerminators) {
+		if len(f) > 0 && (f[0] == '"' || f[0] == '\'') {
+			quote := f[0]
+			if len(f) < 2 || f[len(f)-1] != quote || strings.ContainsAny(f[1:len(f)-1], cssStringTerminators) || strings.IndexByte(f[1:len(f)-1], quote) >= 0 {
 				return InnocuousPropertyValue
 			}
 			continue
