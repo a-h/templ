@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/a-h/parse"
@@ -152,6 +153,32 @@ func TestTextParser(t *testing.T) {
 			}
 			if diff := cmp.Diff(tt.expected, actual); diff != "" {
 				t.Error(diff)
+			}
+		})
+	}
+}
+
+func TestTextParserNonASCIISpaces(t *testing.T) {
+	// HTML doesn't treat these characters as whitespace, so they're text content.
+	tests := map[string]string{
+		"no-break space":            "\u00a0",
+		"ideographic space":         "\u3000",
+		"em space":                  "\u2003",
+		"surrounded by ASCII space": " \u00a0 ",
+	}
+	for name, content := range tests {
+		t.Run(name, func(t *testing.T) {
+			src := "package p\n\ntempl f(a, b string) {\n\t<p>" + content + "</p>\n\t<p>{ a }" + content + "{ b }</p>\n}\n"
+			tf, err := ParseString(src)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			var formatted strings.Builder
+			if err := tf.Write(&formatted); err != nil {
+				t.Fatalf("unexpected write error: %v", err)
+			}
+			if got := strings.Count(formatted.String(), strings.Trim(content, " ")); got != 2 {
+				t.Errorf("expected the content to be kept twice, got %d in %q", got, formatted.String())
 			}
 		})
 	}

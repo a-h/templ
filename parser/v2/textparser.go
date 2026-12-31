@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"strings"
 	"unicode"
 
 	"github.com/a-h/parse"
@@ -18,7 +19,9 @@ var textParser = parse.Func(func(pi *parse.Input) (n Node, ok bool, err error) {
 	if t.Value, ok, err = textBody.Parse(pi); err != nil || !ok {
 		return
 	}
-	if isWhitespace(t.Value) {
+	// Only skip ASCII whitespace, which is all that the whitespace parsers consume.
+	// Other Unicode spaces, such as U+00A0, are text content.
+	if strings.Trim(t.Value, " \t\n\v\f\r") == "" {
 		return t, false, nil
 	}
 	if _, ok = pi.Peek(1); !ok {
