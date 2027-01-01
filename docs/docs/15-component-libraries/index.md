@@ -70,3 +70,31 @@ templ ExamplePage() {
 - [Documentation](https://templcomponents.lars.software)
 - [GitHub](https://github.com/larsartmann/templ-components)
 - [API Reference](https://pkg.go.dev/github.com/larsartmann/templ-components)
+
+## Starbase
+
+### About
+
+Starbase is a catalogue of Rocket web components for [Datastar](https://data-star.dev) — forms, menus, dialogs, a data table, a tree, charts and more. Its Go module gives every component a typed templ wrapper, generated from the component's manifest, so props are Go types: booleans by presence, enums as constants, whole numbers as `int`, and JSON props as structs.
+
+Scripts are pinned with SRI and take the CSP nonce from `templ.WithNonce`. You can load a list of components, use an autoloader, or use `sb.Tracked`, which loads exactly the components a page rendered. Datastar is loaded too. The module depends only on templ and the standard library, and is MIT-licensed.
+
+### Usage
+
+```shell
+go get github.com/zweiundeins/starbase/templ
+```
+
+```templ
+@sb.Imports(sb.ImportsProps{Components: []sb.Tag{sb.TagSlider, sb.TagModal}})
+@sb.Slider(sb.SliderProps{Name: "thrust", Label: "Thrust", Value: sb.Num(72)})
+@sb.Modal(sb.ModalProps{Heading: "Abort?", Closable: sb.Off}) {
+	The crew comes home.
+}
+```
+
+### Links
+
+- [Documentation](https://starbase.zweiundeins.gmbh)
+- [GitHub](https://github.com/zweiundeins/starbase/tree/main/templ)
+- [API Reference](https://pkg.go.dev/github.com/zweiundeins/starbase/templ/sb)
