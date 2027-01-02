@@ -452,6 +452,36 @@ func TestTokenizerDeterminesTheContextOfValues(t *testing.T) {
 			input:    "var r = /a\nvar c = {{ x }};",
 			expected: ContextCode,
 		},
+		{
+			name:     "a CRLF line continuation does not end a double quoted string",
+			input:    "var a = \"hello \\\r\n{{ x }}\";",
+			expected: ContextString,
+		},
+		{
+			name:     "a CRLF line continuation does not end a single quoted string",
+			input:    "var a = 'hello \\\r\n{{ x }}';",
+			expected: ContextString,
+		},
+		{
+			name:     "a value after a double quoted string with a CRLF line continuation is in code context",
+			input:    "var a = \"hello \\\r\nworld\"; var b = {{ x }};",
+			expected: ContextCode,
+		},
+		{
+			name:     "a CRLF line continuation does not end a template literal",
+			input:    "var a = `hello \\\r\n{{ x }}`;",
+			expected: ContextTemplateLiteral,
+		},
+		{
+			name:     "an escaped backslash before CRLF still ends an unterminated string",
+			input:    "var a = \"hello \\\\\r\nvar b = {{ x }};",
+			expected: ContextCode,
+		},
+		{
+			name:     "a CR line continuation does not end a double quoted string",
+			input:    "var a = \"hello \\\r{{ x }}\";",
+			expected: ContextString,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -538,6 +568,11 @@ func TestTokenizerReadsTokens(t *testing.T) {
 			name:     "an identifier can contain non-ASCII letters",
 			input:    "café/2",
 			expected: []string{"café", "/", "2"},
+		},
+		{
+			name:     "a CRLF line continuation in a string is one token",
+			input:    "\"a\\\r\nb\"",
+			expected: []string{"\"", "a", "\\\r\n", "b", "\""},
 		},
 	}
 	for _, tt := range tests {

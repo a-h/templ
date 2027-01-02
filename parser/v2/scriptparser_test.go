@@ -705,6 +705,16 @@ func TestScriptElementRendersGoExpressionsWithPositionAppropriateEscaping(t *tes
 			input:    `<script>var r = /a{{ x }}/;</script>`,
 			expected: `var r = /a\$\{x\}/;`,
 		},
+		{
+			name:     "a value after a CRLF line continuation in a double quoted string is string escaped",
+			input:    "<script>var a = \"hello \\\r\n{{ name }}\";</script>",
+			expected: "var a = \"hello \\\r\n${x}\";",
+		},
+		{
+			name:     "a value in code after a CRLF line continuation in a string is JSON encoded",
+			input:    "<script>var a = \"hello \\\r\nworld\"; var b = {{ name }};</script>",
+			expected: "var a = \"hello \\\r\nworld\"; var b = \"${x}\";",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

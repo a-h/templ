@@ -137,6 +137,14 @@ func (l *lexer) readStringLiteralToken(pi *parse.Input) (token string, ok bool, 
 	if err != nil || !ok {
 		return token, ok, err
 	}
+	if token == "\\\r" {
+		if peeked, peekOK := pi.Peek(1); peekOK && peeked == "\n" {
+			// A backslash followed by \r\n is a single LineContinuation in ECMAScript,
+			// so consume the \n as part of it rather than letting it end the string.
+			pi.Take(1)
+			return "\\\r\n", true, nil
+		}
+	}
 	if l.quote == quoteBacktick && token == "$" {
 		peeked, peekOK := pi.Peek(1)
 		if peekOK && peeked == "{" {
